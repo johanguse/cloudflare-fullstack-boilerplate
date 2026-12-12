@@ -11,7 +11,7 @@
 		"build:staging": "CLOUDFLARE_ENVIRONMENT=staging tsc -b && CLOUDFLARE_ENVIRONMENT=staging vite build",
 		"build:production": "CLOUDFLARE_ENVIRONMENT=production tsc -b && CLOUDFLARE_ENVIRONMENT=production vite build",
 		"cf:deploy:staging": "rm -rf dist && bun run build:staging && wrangler deploy --env staging --config ./wrangler.jsonc",
-		"cf:deploy:production": "rm -rf dist && bun run build:production && wrangler deploy --env production --config ./wrangler.jsonc",
+		"cf:deploy:production": "rm -rf dist && bun run build:production && wrangler deploy --config ./wrangler.jsonc",
 		"lint": "biome lint .",
 		"lint:write": "biome lint --write .",
 		"format": "biome format --write .",
@@ -42,7 +42,7 @@
 		"secrets:upload:staging": "bash scripts/upload-secrets.sh staging",
 		"secrets:upload:production": "bash scripts/upload-secrets.sh production",
 		"secrets:list:staging": "wrangler secret list --env staging",
-		"secrets:list:production": "wrangler secret list --env production",
+		"secrets:list:production": "wrangler secret list",
 		"doctor": "npx react-doctor@latest"
 	},
 	"dependencies": {

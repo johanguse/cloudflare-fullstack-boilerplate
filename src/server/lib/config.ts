@@ -17,7 +17,7 @@ export function createAppConfig(env: Env): AppConfig {
 
 	const frontendUrl = isDevelopment
 		? "http://localhost:5173"
-		: (env.BETTER_AUTH_URL ?? "https://app.yourdomain.com");
+		: (env.BETTER_AUTH_URL ?? "https://app.cfstack.fans");
 
 	const apiUrl = isDevelopment ? "http://localhost:8787" : frontendUrl;
 
@@ -27,7 +27,7 @@ export function createAppConfig(env: Env): AppConfig {
 		isProduction,
 		frontendUrl,
 		apiUrl,
-		appName: env.APP_NAME ?? "My SaaS",
-		fromEmail: env.FROM_EMAIL ?? "no-reply@yourdomain.com",
+		appName: env.APP_NAME ?? "CloudScale AI",
+		fromEmail: env.FROM_EMAIL ?? "no-reply@cfstack.fans",
 	};
 }
