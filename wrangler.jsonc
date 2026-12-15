@@ -28,10 +28,12 @@
 	"routes": [
 		{
 			"pattern": "app.cfstack.fans",
+			"zone_name": "cfstack.fans",
 			"custom_domain": true
 		},
 		{
 			"pattern": "api.cfstack.fans",
+			"zone_name": "cfstack.fans",
 			"custom_domain": true
 		}
 	],
@@ -42,7 +44,7 @@
 		"APP_URL": "https://app.cfstack.fans",
 		"BETTER_AUTH_URL": "https://app.cfstack.fans",
 		"TRUSTED_ORIGINS": "https://app.cfstack.fans,https://api.cfstack.fans,https://cfstack.fans,https://www.cfstack.fans",
-		"FROM_EMAIL": "no-reply@cfstack.fans",
+		"FROM_EMAIL": "no-reply@notification.cfstack.fans",
 		"STRIPE_API_VERSION": "2025-12-15.clover",
 		"FISCAL_NACIONAL_ENVIRONMENT": "production",
 		// Stripe Product/Price IDs (non-sensitive, safe in config)
@@ -90,8 +92,9 @@
 	// Cloudflare Email Service (Workers binding — no API key needed)
 	"send_email": [
 		{
-			"name": "EMAIL"
-			// Run: wrangler email sending enable cfstack.fans
+			"name": "EMAIL",
+			"remote": true
+			// Enabled via: wrangler email sending enable notification.cfstack.fans
 		}
 	],
 	// Cloudflare Workflows
@@ -151,7 +154,7 @@
 				"APP_URL": "https://staging.cfstack.fans",
 				"BETTER_AUTH_URL": "https://staging.cfstack.fans",
 				"TRUSTED_ORIGINS": "https://staging.cfstack.fans,https://api-staging.cfstack.fans,https://cfstack.fans",
-				"FROM_EMAIL": "no-reply@cfstack.fans",
+				"FROM_EMAIL": "no-reply@notification.cfstack.fans",
 				"STRIPE_API_VERSION": "2025-12-15.clover",
 				"FISCAL_NACIONAL_ENVIRONMENT": "staging",
 				// Staging Stripe IDs (test mode) — fill after creating in Stripe sandbox
@@ -194,7 +197,8 @@
 			],
 			"send_email": [
 				{
-					"name": "EMAIL"
+					"name": "EMAIL",
+					"remote": true
 				}
 			],
 			"workflows": [

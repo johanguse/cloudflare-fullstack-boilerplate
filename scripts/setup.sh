@@ -31,8 +31,8 @@ create_if_needed "wrangler r2 bucket create cf-boilerplate-storage" "storage-pro
 create_if_needed "wrangler r2 bucket create cf-boilerplate-storage-staging" "storage-staging"
 
 echo ""
-echo "4) Email sending (per domain)"
-echo "    wrangler email sending enable yourdomain.com"
+echo "4) Email sending (per sending subdomain)"
+echo "    wrangler email sending enable notification.cfstack.fans"
 echo "    See docs/EMAIL_SETUP.md"
 
 echo ""

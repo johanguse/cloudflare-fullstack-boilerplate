@@ -296,13 +296,18 @@ export class NfseGenerationWorkflow extends WorkflowEntrypoint<
 			if (!prefs.notifyNfseIssued) return;
 
 			const config = createAppConfig(this.env);
-			await sendNfseIssuedEmail(this.env, config, invoice.customerEmail, {
-				invoiceNumber: invoice.number,
-				nfseNumber: data.nfseNumber,
-				pdfUrl: data.pdfUrl,
-				xmlUrl: data.xmlUrl,
-				locale,
-			});
+			await sendNfseIssuedEmail(
+				this.env,
+				config,
+				{ email: invoice.customerEmail, name: invoice.customerName },
+				{
+					invoiceNumber: invoice.number,
+					nfseNumber: data.nfseNumber,
+					pdfUrl: data.pdfUrl,
+					xmlUrl: data.xmlUrl,
+					locale,
+				},
+			);
 		} catch (e) {
 			console.error("[email] nfse issued notify failed", e);
 		}

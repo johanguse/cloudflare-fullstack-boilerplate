@@ -28,6 +28,6 @@ export function createAppConfig(env: Env): AppConfig {
 		frontendUrl,
 		apiUrl,
 		appName: env.APP_NAME ?? "CF Full Stack",
-		fromEmail: env.FROM_EMAIL ?? "no-reply@cfstack.fans",
+		fromEmail: env.FROM_EMAIL ?? "no-reply@notification.cfstack.fans",
 	};
 }

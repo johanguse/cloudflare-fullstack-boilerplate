@@ -183,7 +183,10 @@ export function registerWebhookRoutes(app: Hono<AppBindings>) {
 							const [prefs, owner, locale] = await Promise.all([
 								getNotificationPrefs(db, userId),
 								db
-									.select({ email: authSchema.user.email })
+									.select({
+										email: authSchema.user.email,
+										name: authSchema.user.name,
+									})
 									.from(authSchema.user)
 									.where(eq(authSchema.user.id, userId))
 									.get(),
@@ -197,7 +200,7 @@ export function registerWebhookRoutes(app: Hono<AppBindings>) {
 								await sendSubscriptionChangedEmail(
 									c.env,
 									appCfg,
-									owner.email,
+									{ email: owner.email, name: owner.name },
 									msg,
 									locale,
 								);
@@ -234,7 +237,10 @@ export function registerWebhookRoutes(app: Hono<AppBindings>) {
 							const [prefs, owner, locale] = await Promise.all([
 								getNotificationPrefs(db, userId),
 								db
-									.select({ email: authSchema.user.email })
+									.select({
+										email: authSchema.user.email,
+										name: authSchema.user.name,
+									})
 									.from(authSchema.user)
 									.where(eq(authSchema.user.id, userId))
 									.get(),
@@ -245,7 +251,7 @@ export function registerWebhookRoutes(app: Hono<AppBindings>) {
 								await sendSubscriptionChangedEmail(
 									c.env,
 									appCfg,
-									owner.email,
+									{ email: owner.email, name: owner.name },
 									t.subscriptionChanged.deleted,
 									locale,
 								);
@@ -359,7 +365,10 @@ export function registerWebhookRoutes(app: Hono<AppBindings>) {
 									const [prefs, owner, locale] = await Promise.all([
 										getNotificationPrefs(db, sub.userId),
 										db
-											.select({ email: authSchema.user.email })
+											.select({
+												email: authSchema.user.email,
+												name: authSchema.user.name,
+											})
 											.from(authSchema.user)
 											.where(eq(authSchema.user.id, sub.userId))
 											.get(),
@@ -370,7 +379,7 @@ export function registerWebhookRoutes(app: Hono<AppBindings>) {
 										await sendPaymentReceiptEmail(
 											c.env,
 											appCfg,
-											owner.email,
+											{ email: owner.email, name: owner.name },
 											invoice.amountTotal,
 											invoice.currency,
 											planMeta?.name,
@@ -381,7 +390,10 @@ export function registerWebhookRoutes(app: Hono<AppBindings>) {
 										await sendInvoiceNotificationEmail(
 											c.env,
 											appCfg,
-											invoice.customerEmail,
+											{
+												email: invoice.customerEmail,
+												name: invoice.customerName,
+											},
 											{
 												invoiceNumber: invoice.number,
 												amountCents: invoice.amountTotal,

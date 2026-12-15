@@ -142,7 +142,10 @@ export async function deductCredits(
 			const [prefs, u, locale] = await Promise.all([
 				getNotificationPrefs(db, userId),
 				db
-					.select({ email: userSchema.user.email })
+					.select({
+						email: userSchema.user.email,
+						name: userSchema.user.name,
+					})
 					.from(userSchema.user)
 					.where(eq(userSchema.user.id, userId))
 					.get(),
@@ -153,7 +156,7 @@ export async function deductCredits(
 					await sendLowBalanceEmail(
 						notify.env,
 						notify.config,
-						u.email,
+						{ email: u.email, name: u.name },
 						newBalance,
 						LOW_CREDIT_NOTIFY_THRESHOLD,
 						locale,

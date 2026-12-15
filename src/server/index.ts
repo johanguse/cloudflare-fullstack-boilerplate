@@ -105,9 +105,11 @@ app.use(
 
 // Detect API subdomain to route API-only requests
 app.use("*", async (c, next) => {
-	const hostname = c.req.header("host") ?? "";
-	const isDev = hostname.includes("localhost:8787");
-	const isApiDomain = hostname.includes("api.") || isDev;
+	const rawHost = c.req.header("host") ?? "";
+	const hostname = rawHost.split(":")[0]?.toLowerCase() ?? "";
+	const isDev = rawHost.includes("localhost:8787");
+	const isApiDomain =
+		hostname.startsWith("api.") || hostname.startsWith("api-staging.") || isDev;
 	c.set("isApiDomain", isApiDomain);
 	return next();
 });
