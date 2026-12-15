@@ -27,7 +27,7 @@ export function createAppConfig(env: Env): AppConfig {
 		isProduction,
 		frontendUrl,
 		apiUrl,
-		appName: env.APP_NAME ?? "CloudScale AI",
+		appName: env.APP_NAME ?? "CF Full Stack",
 		fromEmail: env.FROM_EMAIL ?? "no-reply@cfstack.fans",
 	};
 }

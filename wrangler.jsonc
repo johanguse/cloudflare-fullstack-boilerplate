@@ -38,7 +38,7 @@
 	// Non-sensitive environment variables (safe to commit)
 	"vars": {
 		"ENVIRONMENT": "production",
-		"APP_NAME": "CloudScale AI",
+		"APP_NAME": "CF Full Stack",
 		"APP_URL": "https://app.cfstack.fans",
 		"BETTER_AUTH_URL": "https://app.cfstack.fans",
 		"TRUSTED_ORIGINS": "https://app.cfstack.fans,https://api.cfstack.fans,https://cfstack.fans,https://www.cfstack.fans",
@@ -147,7 +147,7 @@
 			],
 			"vars": {
 				"ENVIRONMENT": "staging",
-				"APP_NAME": "CloudScale AI [Staging]",
+				"APP_NAME": "CF Full Stack [Staging]",
 				"APP_URL": "https://staging.cfstack.fans",
 				"BETTER_AUTH_URL": "https://staging.cfstack.fans",
 				"TRUSTED_ORIGINS": "https://staging.cfstack.fans,https://api-staging.cfstack.fans,https://cfstack.fans",
