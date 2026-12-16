@@ -17,12 +17,13 @@ import {
 import { initDb } from "./db";
 import { getSentryOptions } from "./lib/sentry";
 import { trpcServer } from "./lib/trpc-http";
-import type { AppBindings } from "./lib/types";
+import type { AppBindings, StripeWebhookMessage } from "./lib/types";
 import authMiddleware from "./middlewares/authMiddleware";
 import corsMiddleware from "./middlewares/corsMiddleware";
 import sessionMiddleware from "./middlewares/sessionMiddleware";
 import { appRouter } from "./routers";
 import { restApiRouter } from "./routers/rest";
+import { processStripeWebhookBatch } from "./routers/rest/webhooks";
 import { runScheduledCleanup } from "./services/cron-cleanup";
 
 const app = new Hono<AppBindings>({ strict: false });
@@ -220,6 +221,19 @@ const scheduled = async (
 	}
 };
 
+// Queue handler — processes verified Stripe webhook events asynchronously.
+const queue = async (
+	batch: MessageBatch<unknown>,
+	env: AppBindings["Bindings"],
+) => {
+	if (batch.queue.includes("stripe-webhooks")) {
+		await processStripeWebhookBatch(
+			batch as MessageBatch<StripeWebhookMessage>,
+			env,
+		);
+	}
+};
+
 export type AppType = typeof app;
 export { NfseGenerationWorkflow } from "./workflows/nfse-generation";
 
@@ -227,6 +241,7 @@ const workerHandler: ExportedHandler<AppBindings["Bindings"]> = {
 	// Reuse the instrumented fetch so withSentry does not wrap it twice.
 	fetch: app.fetch,
 	scheduled,
+	queue,
 };
 
 export default Sentry.withSentry(getSentryOptions, workerHandler);

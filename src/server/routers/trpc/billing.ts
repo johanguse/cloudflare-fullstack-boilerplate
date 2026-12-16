@@ -1,12 +1,56 @@
 import { TRPCError } from "@trpc/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import * as authSchema from "../../db/schema/auth";
 import * as billingSchema from "../../db/schema/billing";
 import { protectedProcedure, router } from "../../lib/trpc";
-import { getBillingService } from "../../services/billing";
+import {
+	getAllowedPriceIds,
+	getBillingService,
+	isLiveSubscriptionStatus,
+} from "../../services/billing";
+import { applyCompletedCheckoutSession } from "../../services/billing-fulfillment";
 import { getBalance } from "../../services/credits";
+
+async function getOrCreateStripeCustomer(
+	ctx: {
+		db: typeof import("../../db").initDb extends (...args: never[]) => infer R
+			? R
+			: never;
+		env: { STRIPE_API_KEY: string };
+		session: { userId: string };
+	},
+	existingCustomerId?: string | null,
+) {
+	if (existingCustomerId) return existingCustomerId;
+	const billing = getBillingService(ctx.env.STRIPE_API_KEY);
+	const userRow = await ctx.db
+		.select({ email: authSchema.user.email, name: authSchema.user.name })
+		.from(authSchema.user)
+		.where(eq(authSchema.user.id, ctx.session.userId))
+		.get();
+
+	const customer = await billing.createCustomer({
+		email: userRow?.email ?? "",
+		name: userRow?.name ?? "",
+		userId: ctx.session.userId,
+	});
+
+	await ctx.db
+		.insert(billingSchema.subscriptions)
+		.values({
+			id: nanoid(),
+			userId: ctx.session.userId,
+			stripeCustomerId: customer.id,
+		})
+		.onConflictDoUpdate({
+			target: billingSchema.subscriptions.userId,
+			set: { stripeCustomerId: customer.id, updatedAt: new Date() },
+		});
+
+	return customer.id;
+}
 
 export const billingRouter = router({
 	getSubscription: protectedProcedure.query(async ({ ctx }) => {
@@ -56,23 +100,17 @@ export const billingRouter = router({
 	createCheckoutSession: protectedProcedure
 		.input(z.object({ priceId: z.string().min(1) }))
 		.mutation(async ({ ctx, input }) => {
+			if (!ctx.env.STRIPE_API_KEY) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "Stripe is not configured",
+				});
+			}
+
 			// Only allow prices we actually sell. Without this, a caller could pass
 			// any Stripe price id (hidden/test/discounted) and the webhook would
 			// happily activate a plan for it.
-			const priceEnv: Array<string | undefined> = [
-				ctx.env.STRIPE_PRICE_STARTER,
-				ctx.env.STRIPE_PRICE_STARTER_ANNUAL,
-				ctx.env.STRIPE_PRICE_PROFESSIONAL,
-				ctx.env.STRIPE_PRICE_PROFESSIONAL_ANNUAL,
-				ctx.env.STRIPE_PRICE_BUSINESS,
-				ctx.env.STRIPE_PRICE_BUSINESS_ANNUAL,
-				ctx.env.STRIPE_PRICE_AGENCY,
-				ctx.env.STRIPE_PRICE_AGENCY_ANNUAL,
-			];
-			const allowedPriceIds = new Set(
-				priceEnv.filter((p): p is string => Boolean(p)),
-			);
-
+			const allowedPriceIds = getAllowedPriceIds(ctx.env);
 			if (!allowedPriceIds.has(input.priceId)) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -80,57 +118,171 @@ export const billingRouter = router({
 				});
 			}
 
-			const billing = getBillingService(ctx.env.STRIPE_API_KEY);
-			const userRow = await ctx.db
-				.select({ email: authSchema.user.email, name: authSchema.user.name })
-				.from(authSchema.user)
-				.where(eq(authSchema.user.id, ctx.session.userId))
-				.get();
-
 			const sub = await ctx.db
 				.select()
 				.from(billingSchema.subscriptions)
 				.where(eq(billingSchema.subscriptions.userId, ctx.session.userId))
 				.get();
 
-			let customerId = sub?.stripeCustomerId;
-			if (!customerId) {
-				const customer = await billing.createCustomer({
-					email: userRow?.email ?? "",
-					name: userRow?.name ?? "",
-					userId: ctx.session.userId,
+			// Block creating a second concurrent Stripe subscription — otherwise the
+			// first subscription keeps billing orphaned after we overwrite the ID.
+			if (sub?.stripeSubscriptionId && isLiveSubscriptionStatus(sub.status)) {
+				throw new TRPCError({
+					code: "CONFLICT",
+					message:
+						"You already have an active subscription. Use the billing portal to change plans.",
 				});
-				customerId = customer.id;
-
-				// Upsert keyed on the now-unique user_id so concurrent calls and
-				// webhook writes cannot create duplicate subscription rows.
-				await ctx.db
-					.insert(billingSchema.subscriptions)
-					.values({
-						id: nanoid(),
-						userId: ctx.session.userId,
-						stripeCustomerId: customerId,
-					})
-					.onConflictDoUpdate({
-						target: billingSchema.subscriptions.userId,
-						set: { stripeCustomerId: customerId, updatedAt: new Date() },
-					});
 			}
 
+			const customerId = await getOrCreateStripeCustomer(
+				ctx,
+				sub?.stripeCustomerId,
+			);
+			const billing = getBillingService(ctx.env.STRIPE_API_KEY);
 			const origin = ctx.env.APP_URL ?? "http://localhost:5173";
 			const session = await billing.createCheckoutSession({
 				customerId,
 				priceId: input.priceId,
 				mode: "subscription",
-				successUrl: `${origin}/dashboard/billing?success=1`,
+				successUrl: `${origin}/dashboard/billing?success=1&session_id={CHECKOUT_SESSION_ID}`,
 				cancelUrl: `${origin}/dashboard/billing?canceled=1`,
-				metadata: { userId: ctx.session.userId },
+				metadata: { userId: ctx.session.userId, kind: "subscription" },
 			});
 
 			return { url: session.url };
 		}),
 
+	createCreditCheckoutSession: protectedProcedure
+		.input(z.object({ packageId: z.string().min(1) }))
+		.mutation(async ({ ctx, input }) => {
+			if (!ctx.env.STRIPE_API_KEY) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "Stripe is not configured",
+				});
+			}
+
+			const pkg = await ctx.db
+				.select()
+				.from(billingSchema.creditPackages)
+				.where(
+					and(
+						eq(billingSchema.creditPackages.id, input.packageId),
+						eq(billingSchema.creditPackages.isActive, true),
+					),
+				)
+				.get();
+			if (!pkg) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Credit package not found",
+				});
+			}
+
+			const sub = await ctx.db
+				.select({
+					stripeCustomerId: billingSchema.subscriptions.stripeCustomerId,
+				})
+				.from(billingSchema.subscriptions)
+				.where(eq(billingSchema.subscriptions.userId, ctx.session.userId))
+				.get();
+			const customerId = await getOrCreateStripeCustomer(
+				ctx,
+				sub?.stripeCustomerId,
+			);
+
+			const billing = getBillingService(ctx.env.STRIPE_API_KEY);
+			const origin = ctx.env.APP_URL ?? "http://localhost:5173";
+			const session = await billing.createCheckoutSession({
+				customerId,
+				...(pkg.stripePriceId
+					? { priceId: pkg.stripePriceId }
+					: {
+							priceData: {
+								currency: "usd",
+								product_data: { name: pkg.name },
+								unit_amount: pkg.priceInCents,
+							},
+						}),
+				mode: "payment",
+				successUrl: `${origin}/dashboard/billing?success=1&session_id={CHECKOUT_SESSION_ID}`,
+				cancelUrl: `${origin}/dashboard/billing?canceled=1`,
+				metadata: {
+					userId: ctx.session.userId,
+					kind: "credits",
+					packageId: pkg.id,
+					packageName: pkg.name,
+					credits: String(pkg.credits),
+				},
+			});
+
+			return { url: session.url };
+		}),
+
+	/**
+	 * Claim a completed Checkout Session right after Stripe redirects back,
+	 * closing the redirect/webhook race so the UI reflects the new plan/credits
+	 * immediately. Safe to race with `checkout.session.completed`.
+	 */
+	verifyCheckoutSession: protectedProcedure
+		.input(z.object({ sessionId: z.string().min(1) }))
+		.mutation(async ({ ctx, input }) => {
+			if (!ctx.env.STRIPE_API_KEY) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "Stripe is not configured",
+				});
+			}
+
+			const billing = getBillingService(ctx.env.STRIPE_API_KEY);
+			const session = await billing.getCheckoutSession(input.sessionId);
+
+			if (session.metadata?.userId !== ctx.session.userId) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Checkout session does not belong to this account",
+				});
+			}
+
+			if (
+				session.status !== "complete" ||
+				(session.mode === "payment" && session.payment_status !== "paid")
+			) {
+				throw new TRPCError({
+					code: "CONFLICT",
+					message: "Checkout session is not complete",
+				});
+			}
+
+			const result = await applyCompletedCheckoutSession({
+				db: ctx.db,
+				env: ctx.env,
+				billing,
+				session,
+			});
+			if (!result) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Unsupported checkout session",
+				});
+			}
+
+			return {
+				ok: true,
+				mode: result.mode,
+				plan: result.plan ?? null,
+				creditsGranted: result.creditsGranted,
+			};
+		}),
+
 	getPortalUrl: protectedProcedure.mutation(async ({ ctx }) => {
+		if (!ctx.env.STRIPE_API_KEY) {
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message: "Stripe is not configured",
+			});
+		}
+
 		const billing = getBillingService(ctx.env.STRIPE_API_KEY);
 		const sub = await ctx.db
 			.select()
@@ -139,7 +291,10 @@ export const billingRouter = router({
 			.get();
 
 		if (!sub?.stripeCustomerId) {
-			throw new Error("No billing account found");
+			throw new TRPCError({
+				code: "NOT_FOUND",
+				message: "No billing account found",
+			});
 		}
 
 		const origin = ctx.env.APP_URL ?? "http://localhost:5173";
@@ -152,6 +307,13 @@ export const billingRouter = router({
 	}),
 
 	cancelSubscription: protectedProcedure.mutation(async ({ ctx }) => {
+		if (!ctx.env.STRIPE_API_KEY) {
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message: "Stripe is not configured",
+			});
+		}
+
 		const billing = getBillingService(ctx.env.STRIPE_API_KEY);
 		const sub = await ctx.db
 			.select()
@@ -160,7 +322,10 @@ export const billingRouter = router({
 			.get();
 
 		if (!sub?.stripeSubscriptionId) {
-			throw new Error("No active subscription found");
+			throw new TRPCError({
+				code: "NOT_FOUND",
+				message: "No active subscription found",
+			});
 		}
 
 		await billing.cancelSubscription(sub.stripeSubscriptionId);

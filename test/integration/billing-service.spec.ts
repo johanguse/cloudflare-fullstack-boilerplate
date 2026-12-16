@@ -1,4 +1,7 @@
-import { getBillingService } from "@server/services/billing";
+import {
+	getBillingService,
+	mapStripeSubscriptionStatus,
+} from "@server/services/billing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	STRIPE_API_VERSION,
@@ -46,9 +49,55 @@ describe("Stripe v23 billing requests", () => {
 		expect(params.get("line_items[0][price]")).toBe("price_local");
 		expect(params.get("line_items[0][quantity]")).toBe("1");
 		expect(params.get("metadata[userId]")).toBe("user_local");
+		expect(params.get("subscription_data[metadata][userId]")).toBe(
+			"user_local",
+		);
 		expect(
 			[...params.keys()].some((key) => key.startsWith("payment_method_types")),
 		).toBe(false);
+	});
+
+	it("omits subscription_data for one-time payment checkouts", async () => {
+		const fetch = mockStripeResponse({
+			id: "cs_pack",
+			object: "checkout.session",
+			url: "https://checkout.example.com/cs_pack",
+		});
+		await getBillingService("local-fixture-key").createCheckoutSession({
+			customerId: "cus_local",
+			priceId: "price_pack",
+			mode: "payment",
+			successUrl: "https://example.com/billing?success=1",
+			cancelUrl: "https://example.com/billing?canceled=1",
+			metadata: { userId: "user_local", kind: "credits" },
+		});
+		const params = new URLSearchParams(String(fetch.mock.calls[0][1]?.body));
+		expect(params.get("mode")).toBe("payment");
+		expect(params.get("subscription_data[metadata][userId]")).toBeNull();
+	});
+
+	it("maps all Stripe subscription statuses faithfully", () => {
+		expect(mapStripeSubscriptionStatus("active")).toBe("active");
+		expect(mapStripeSubscriptionStatus("trialing")).toBe("trialing");
+		expect(mapStripeSubscriptionStatus("past_due")).toBe("past_due");
+		expect(mapStripeSubscriptionStatus("unpaid")).toBe("past_due");
+		expect(mapStripeSubscriptionStatus("incomplete")).toBe("past_due");
+		expect(mapStripeSubscriptionStatus("canceled")).toBe("canceled");
+		expect(mapStripeSubscriptionStatus("paused")).toBe("paused");
+		expect(mapStripeSubscriptionStatus("incomplete_expired")).toBe("inactive");
+	});
+
+	it("cancels a subscription immediately without proration on refund", async () => {
+		const fetch = mockStripeResponse({ id: "sub_local", status: "canceled" });
+		await getBillingService("local-fixture-key").cancelSubscriptionImmediately(
+			"sub_local",
+		);
+		const [url, init] = fetch.mock.calls[0];
+		expect(init?.method).toBe("DELETE");
+		const parsed = new URL(String(url));
+		expect(parsed.pathname).toBe("/v1/subscriptions/sub_local");
+		expect(parsed.searchParams.get("prorate")).toBe("false");
+		expect(parsed.searchParams.get("invoice_now")).toBe("false");
 	});
 
 	it("creates a portal session with the customer's return URL", async () => {

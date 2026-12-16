@@ -2,7 +2,12 @@ import { getEmailT } from "../emails/i18n";
 import { renderInvoiceEmail } from "../emails/invoice";
 import { renderLowBalanceAlertEmail } from "../emails/low-balance-alert";
 import { renderNfseIssuedEmail } from "../emails/nfse-issued";
+import { renderPaymentFailedEmail } from "../emails/payment-failed";
 import { renderPaymentReceiptEmail } from "../emails/payment-receipt";
+import {
+	type RefundEmailKind,
+	renderRefundConfirmationEmail,
+} from "../emails/refund-confirmation";
 import { renderResetPasswordEmail } from "../emails/reset-password";
 import { renderSubscriptionChangedEmail } from "../emails/subscription-changed";
 import { renderVerifyEmail } from "../emails/verify-email";
@@ -317,6 +322,56 @@ export async function sendSubscriptionChangedEmail(
 	return sendEmail(env, config, {
 		to,
 		subject: t.subscriptionChanged.subject(config.appName),
+		html,
+	});
+}
+
+export async function sendPaymentFailedEmail(
+	env: AppEnv,
+	config: AppConfig,
+	to: EmailRecipient,
+	locale?: string,
+) {
+	const t = getEmailT(locale);
+	const html = renderPaymentFailedEmail({
+		appName: config.appName,
+		dashboardUrl: `${config.frontendUrl}/dashboard/billing`,
+		locale,
+	});
+	return sendEmail(env, config, {
+		to,
+		subject: t.paymentFailed.subject(config.appName),
+		html,
+	});
+}
+
+export async function sendRefundConfirmationEmail(
+	env: AppEnv,
+	config: AppConfig,
+	to: EmailRecipient,
+	args: {
+		amountCents: number;
+		currency: string;
+		kind: RefundEmailKind;
+		locale?: string;
+	},
+) {
+	const locale = args.locale;
+	const t = getEmailT(locale);
+	const amountLabel = new Intl.NumberFormat(locale ?? "en", {
+		style: "currency",
+		currency: args.currency.toUpperCase(),
+	}).format(args.amountCents / 100);
+	const html = renderRefundConfirmationEmail({
+		appName: config.appName,
+		amountLabel,
+		kind: args.kind,
+		dashboardUrl: `${config.frontendUrl}/dashboard/billing`,
+		locale,
+	});
+	return sendEmail(env, config, {
+		to,
+		subject: t.refundConfirmation.subject(config.appName),
 		html,
 	});
 }
