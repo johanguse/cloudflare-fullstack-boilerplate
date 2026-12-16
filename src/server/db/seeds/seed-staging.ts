@@ -112,7 +112,7 @@ const tmpFile = join(scratchDir, "seed.sql");
 try {
 	await writeFile(tmpFile, SQL, { mode: 0o600 });
 	console.log("Seeding staging database and rotating seed credentials...");
-	await $`wrangler d1 execute DB --env staging --remote --file=${tmpFile}`;
+	await $`wrangler d1 execute cf-boilerplate-staging --env staging --remote --file=${tmpFile}`;
 	console.log(
 		"Staging database seeded. Seed passwords updated and D1 sessions revoked.",
 	);
