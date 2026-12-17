@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/cloudflare";
 import { and, eq, lte, ne, sql } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import { nanoid } from "nanoid";
@@ -925,6 +926,18 @@ export async function processStripeWebhookBatch(
 				`[StripeWebhookQueue] Error processing ${event.id} (${event.type}, attempt ${message.attempts}):`,
 				error,
 			);
+			// Only report the final attempt (the message then moves to the DLQ),
+			// so transient failures that recover on retry don't page anyone.
+			if (!willRetry) {
+				Sentry.withScope((scope) => {
+					scope.setTag("stripe.event_type", event.type);
+					scope.setContext("stripe_event", {
+						id: event.id,
+						attempts: message.attempts,
+					});
+					Sentry.captureException(error);
+				});
+			}
 			message.retry({ delaySeconds: STRIPE_RETRY_DELAY_SECONDS });
 		}
 	}

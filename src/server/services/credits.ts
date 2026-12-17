@@ -41,10 +41,10 @@ function nowSeconds(): number {
 }
 
 function isIdempotencyConflict(error: unknown): boolean {
+	// drizzle wraps the D1 error, so check the cause's message too.
+	const cause = (error as { cause?: unknown } | null)?.cause;
 	const text = `${error instanceof Error ? error.message : ""} ${
-		error instanceof Error && error.cause instanceof Error
-			? error.cause.message
-			: ""
+		cause instanceof Error ? cause.message : ""
 	}`;
 	return text.includes("UNIQUE") && text.includes("idempotency_key");
 }
