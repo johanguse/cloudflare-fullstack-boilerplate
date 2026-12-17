@@ -26,3 +26,6 @@ npm-debug.log*
 
 # Build artifacts
 *.map
+
+# TanStack router plugin temp files
+.tanstack/
