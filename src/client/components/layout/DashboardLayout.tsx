@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { AppHeader } from "./AppHeader";
 import { AppSidebar } from "./AppSidebar";
 import { CommandMenuProvider } from "./CommandMenu";
+import { ImpersonationBanner } from "./ImpersonationBanner";
 
 // Written by the sidebar component whenever it is toggled.
 const SIDEBAR_COOKIE = "sidebar_state";
@@ -32,6 +33,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 				<OnboardingTour />
 				<AppSidebar />
 				<SidebarInset className="flex h-svh flex-col overflow-hidden bg-background">
+					<ImpersonationBanner />
 					<AppHeader />
 					<PastDueBanner />
 					<main

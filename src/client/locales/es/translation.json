@@ -477,10 +477,11 @@
 			"title": "Todos los usuarios",
 			"subtitle": "Ver y gestionar todos los usuarios registrados.",
 			"list": "Lista de usuarios",
-			"count": "{{count}} usuarios en total",
 			"roleUpdated": "Rol actualizado",
 			"removeAdmin": "Quitar admin",
-			"makeAdmin": "Hacer admin"
+			"makeAdmin": "Hacer admin",
+			"count_one": "{{count}} usuario en total",
+			"count_other": "{{count}} usuarios en total"
 		},
 		"activity": {
 			"title": "Registros de actividad",

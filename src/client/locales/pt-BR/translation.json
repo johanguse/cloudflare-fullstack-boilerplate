@@ -477,10 +477,11 @@
 			"title": "Todos os usuários",
 			"subtitle": "Visualize e gerencie todos os usuários cadastrados.",
 			"list": "Lista de usuários",
-			"count": "{{count}} usuários no total",
 			"roleUpdated": "Função atualizada",
 			"removeAdmin": "Remover admin",
-			"makeAdmin": "Tornar admin"
+			"makeAdmin": "Tornar admin",
+			"count_one": "{{count}} usuário no total",
+			"count_other": "{{count}} usuários no total"
 		},
 		"activity": {
 			"title": "Logs de atividade",

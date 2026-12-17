@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { captcha, emailOTP } from "better-auth/plugins";
+import { admin, captcha, emailOTP } from "better-auth/plugins";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import {
 	MAX_PASSWORD_LENGTH,
@@ -227,6 +227,15 @@ export const createAuth = (
 		},
 		plugins: [
 			...captchaPlugins,
+			// Suspend/ban users (blocks sign-in and revokes sessions) and let
+			// admins impersonate a user for support, for at most one hour.
+			admin({
+				adminRoles: ["admin"],
+				defaultRole: "user",
+				impersonationSessionDuration: 60 * 60,
+				bannedUserMessage:
+					"This account has been suspended. Contact support if you think this is a mistake.",
+			}),
 			emailOTP({
 				expiresIn: 600,
 				// Code sign-in is for existing accounts; new accounts go through

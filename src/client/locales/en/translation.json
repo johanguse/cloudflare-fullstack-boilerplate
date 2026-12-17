@@ -477,10 +477,11 @@
 			"title": "All Users",
 			"subtitle": "View and manage all registered users.",
 			"list": "User list",
-			"count": "{{count}} users total",
 			"roleUpdated": "Role updated",
 			"removeAdmin": "Remove admin",
-			"makeAdmin": "Make admin"
+			"makeAdmin": "Make admin",
+			"count_one": "{{count}} user total",
+			"count_other": "{{count}} users total"
 		},
 		"activity": {
 			"title": "Activity Logs",

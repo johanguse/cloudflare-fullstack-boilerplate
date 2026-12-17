@@ -19,6 +19,10 @@ export const user = sqliteTable(
 		emailVerified: integer("email_verified", { mode: "boolean" }).notNull(),
 		image: text("image"),
 		role: text("role").$type<"user" | "admin">().notNull().default("user"),
+		// Better Auth admin plugin: suspended users can't sign in.
+		banned: integer("banned", { mode: "boolean" }).default(false),
+		banReason: text("ban_reason"),
+		banExpires: integer("ban_expires", { mode: "timestamp" }),
 		locale: text("locale").notNull().default("en"),
 		stripeCustomerId: text("stripe_customer_id").unique(),
 		createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
@@ -37,6 +41,8 @@ export const session = sqliteTable(
 		updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
 		ipAddress: text("ip_address"),
 		userAgent: text("user_agent"),
+		// Set when an admin is impersonating this user (admin plugin).
+		impersonatedBy: text("impersonated_by"),
 		userId: text("user_id")
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),

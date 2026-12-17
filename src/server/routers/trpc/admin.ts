@@ -1,5 +1,15 @@
 import { TRPCError } from "@trpc/server";
-import { count, desc, eq, inArray, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	count,
+	desc,
+	eq,
+	inArray,
+	isNull,
+	or,
+	sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import * as authSchema from "../../db/schema/auth";
 import * as billingSchema from "../../db/schema/billing";
@@ -35,46 +45,103 @@ export const adminRouter = router({
 	}),
 
 	listUsers: adminProcedure
-		.input(z.object({ limit: z.number().max(100).default(50) }).optional())
+		.input(
+			z
+				.object({
+					limit: z.number().int().min(1).max(100).default(25),
+					offset: z.number().int().min(0).default(0),
+					search: z.string().trim().max(200).optional(),
+					sort: z.enum(["newest", "oldest", "name", "email"]).default("newest"),
+					status: z.enum(["all", "active", "banned"]).default("all"),
+				})
+				.optional(),
+		)
 		.query(async ({ ctx, input }) => {
-			const users = await ctx.db
-				.select({
-					id: authSchema.user.id,
-					name: authSchema.user.name,
-					email: authSchema.user.email,
-					emailVerified: authSchema.user.emailVerified,
-					role: authSchema.user.role,
-					createdAt: authSchema.user.createdAt,
-				})
-				.from(authSchema.user)
-				.orderBy(desc(authSchema.user.createdAt))
-				.limit(input?.limit ?? 50);
+			const { limit, offset, search, sort, status } = {
+				limit: 25,
+				offset: 0,
+				sort: "newest" as const,
+				status: "all" as const,
+				...input,
+			};
+			const pattern = search ? `%${search.replace(/[%_\\]/g, "\\$&")}%` : null;
+			const where = and(
+				pattern
+					? or(
+							sql`${authSchema.user.email} LIKE ${pattern} ESCAPE '\\'`,
+							sql`${authSchema.user.name} LIKE ${pattern} ESCAPE '\\'`,
+						)
+					: undefined,
+				status === "banned"
+					? eq(authSchema.user.banned, true)
+					: status === "active"
+						? or(
+								eq(authSchema.user.banned, false),
+								isNull(authSchema.user.banned),
+							)
+						: undefined,
+			);
+			const orderBy = {
+				newest: desc(authSchema.user.createdAt),
+				oldest: asc(authSchema.user.createdAt),
+				name: asc(authSchema.user.name),
+				email: asc(authSchema.user.email),
+			}[sort];
 
-			if (users.length === 0) return [];
+			const [users, totalRow] = await Promise.all([
+				ctx.db
+					.select({
+						id: authSchema.user.id,
+						name: authSchema.user.name,
+						email: authSchema.user.email,
+						emailVerified: authSchema.user.emailVerified,
+						role: authSchema.user.role,
+						banned: authSchema.user.banned,
+						banReason: authSchema.user.banReason,
+						banExpires: authSchema.user.banExpires,
+						createdAt: authSchema.user.createdAt,
+					})
+					.from(authSchema.user)
+					.where(where)
+					.orderBy(orderBy)
+					.limit(limit)
+					.offset(offset),
+				ctx.db
+					.select({ total: count() })
+					.from(authSchema.user)
+					.where(where)
+					.get(),
+			]);
 
-			const subs = await ctx.db
-				.select({
-					userId: billingSchema.subscriptions.userId,
-					plan: billingSchema.subscriptions.plan,
-					status: billingSchema.subscriptions.status,
-					creditBalance: billingSchema.subscriptions.creditBalance,
-				})
-				.from(billingSchema.subscriptions)
-				.where(
-					inArray(
-						billingSchema.subscriptions.userId,
-						users.map((u) => u.id),
-					),
-				);
-
+			const subs =
+				users.length === 0
+					? []
+					: await ctx.db
+							.select({
+								userId: billingSchema.subscriptions.userId,
+								plan: billingSchema.subscriptions.plan,
+								status: billingSchema.subscriptions.status,
+								creditBalance: billingSchema.subscriptions.creditBalance,
+							})
+							.from(billingSchema.subscriptions)
+							.where(
+								inArray(
+									billingSchema.subscriptions.userId,
+									users.map((u) => u.id),
+								),
+							);
 			const subMap = new Map(subs.map((s) => [s.userId, s]));
 
-			return users.map((u) => ({
-				...u,
-				plan: subMap.get(u.id)?.plan ?? "free",
-				subscriptionStatus: subMap.get(u.id)?.status ?? "inactive",
-				creditBalance: subMap.get(u.id)?.creditBalance ?? 0,
-			}));
+			return {
+				total: totalRow?.total ?? 0,
+				users: users.map((u) => ({
+					...u,
+					banned: Boolean(u.banned),
+					plan: subMap.get(u.id)?.plan ?? "free",
+					subscriptionStatus: subMap.get(u.id)?.status ?? "inactive",
+					creditBalance: subMap.get(u.id)?.creditBalance ?? 0,
+				})),
+			};
 		}),
 
 	getActivity: adminProcedure.query(async ({ ctx }) => {

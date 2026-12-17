@@ -1,4 +1,4 @@
-import { emailOTPClient } from "better-auth/client/plugins";
+import { adminClient, emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 export const authClient = createAuthClient({
@@ -6,7 +6,7 @@ export const authClient = createAuthClient({
 		typeof window !== "undefined"
 			? window.location.origin
 			: "http://localhost:8787",
-	plugins: [emailOTPClient()],
+	plugins: [emailOTPClient(), adminClient()],
 });
 
 export const { useSession, signIn, signOut, signUp } = authClient;
