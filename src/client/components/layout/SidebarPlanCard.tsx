@@ -47,17 +47,34 @@ export function SidebarPlanCard() {
 	});
 
 	const plan = data?.plan ?? "free";
-	const isPaid = plan !== "free";
+	const isPaid = plan !== "free" && (data?.entitled ?? false);
 	const planLabel = plan.charAt(0).toUpperCase() + plan.slice(1);
 	const credits = data?.creditBalance ?? 0;
 	const cancelAtEnd = data?.cancelAtPeriodEnd ?? false;
 	const status = data?.status ?? "inactive";
+	const trialDaysLeft = data?.trialEndsAt
+		? Math.max(
+				0,
+				Math.ceil(
+					(new Date(data.trialEndsAt).getTime() - Date.now()) / 86_400_000,
+				),
+			)
+		: null;
 	const statusBadge = cancelAtEnd
 		? { label: t("sidebar.plan.canceling", "Canceling"), destructive: true }
 		: status === "past_due"
 			? { label: t("sidebar.plan.pastDue", "Past due"), destructive: true }
 			: status === "trialing"
-				? { label: t("sidebar.plan.trial", "Trial"), destructive: false }
+				? {
+						label: trialDaysLeft
+							? t("sidebar.plan.trialDaysLeft", {
+									count: trialDaysLeft,
+									defaultValue_one: "Trial · {{count}} day left",
+									defaultValue_other: "Trial · {{count}} days left",
+								})
+							: t("sidebar.plan.trial", "Trial"),
+						destructive: false,
+					}
 				: { label: t("sidebar.plan.active", "Active"), destructive: false };
 	const renewDate = data?.currentPeriodEnd
 		? formatDate(data.currentPeriodEnd, {

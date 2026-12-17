@@ -188,3 +188,13 @@ export function maxYearlySavingPercent(): number {
 		),
 	);
 }
+
+/**
+ * No-card trial: one per verified account, of `plan` for `days`. Set
+ * `enabled: false` to remove the offer everywhere (UI + server).
+ */
+export const TRIAL = {
+	enabled: true,
+	plan: "professional" as PaidPlanId,
+	days: 14,
+} as const;

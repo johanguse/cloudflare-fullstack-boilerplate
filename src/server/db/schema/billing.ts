@@ -38,6 +38,10 @@ export const subscriptions = sqliteTable("subscriptions", {
 	}),
 	scheduledChangeAt: integer("scheduled_change_at", { mode: "timestamp" }),
 	stripeScheduleId: text("stripe_schedule_id"),
+	// App-managed no-card trial (see TRIAL in shared/plans.ts). Kept after the
+	// trial ends so each account can only trial once.
+	trialStartedAt: integer("trial_started_at", { mode: "timestamp" }),
+	trialEndsAt: integer("trial_ends_at", { mode: "timestamp" }),
 	// Unix timestamp (seconds) of the newest applied Stripe subscription event.
 	// Guards against out-of-order or stale webhook redeliveries reviving a
 	// canceled subscription or overwriting a newer plan change.

@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { BillingLimit } from "../../shared/billing-limits";
 import { getPlan, type PlanId, planRank } from "../../shared/plans";
-import { isEntitledSubscriptionStatus } from "../../shared/subscription-status";
+import { isEntitled } from "../../shared/subscription-status";
 import * as billingSchema from "../db/schema/billing";
 import { addCredits, deductCredits } from "../services/credits";
 import { createAppConfig } from "./config";
@@ -35,12 +35,13 @@ export function requirePlan(minPlan: PlanId) {
 			.select({
 				plan: billingSchema.subscriptions.plan,
 				status: billingSchema.subscriptions.status,
+				stripeSubscriptionId: billingSchema.subscriptions.stripeSubscriptionId,
+				trialEndsAt: billingSchema.subscriptions.trialEndsAt,
 			})
 			.from(billingSchema.subscriptions)
 			.where(eq(billingSchema.subscriptions.userId, userId))
 			.get();
-		const plan: PlanId =
-			sub && isEntitledSubscriptionStatus(sub.status) ? sub.plan : "free";
+		const plan: PlanId = sub && isEntitled(sub) ? sub.plan : "free";
 		if (planRank(plan) < planRank(minPlan)) {
 			refuse(
 				{ reason: "plan_required", requiredPlan: minPlan },

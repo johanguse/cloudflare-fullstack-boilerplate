@@ -8,6 +8,7 @@ import {
 	PLAN_CATALOG,
 	PLAN_IDS,
 } from "../../../shared/plans";
+import { isEntitled } from "../../../shared/subscription-status";
 import type { DBInstance } from "../../db";
 import * as authSchema from "../../db/schema/auth";
 import * as billingSchema from "../../db/schema/billing";
@@ -16,7 +17,6 @@ import type { AppEnv } from "../../lib/types";
 import {
 	getBillingService,
 	getPlanPriceId,
-	isEntitledSubscriptionStatus,
 	isLiveSubscriptionStatus,
 	resolvePriceSelection,
 } from "../../services/billing";
@@ -30,6 +30,7 @@ import {
 	previewPlanChange,
 	releaseSchedule,
 } from "../../services/plan-change";
+import { getTrialEligibility, startTrial } from "../../services/trial";
 
 const PAID_PLAN_IDS = PLAN_IDS.filter(
 	(id): id is PaidPlanId => id !== "free",
@@ -146,7 +147,10 @@ export const billingRouter = router({
 		return {
 			plan: sub?.plan ?? "free",
 			status: sub?.status ?? "inactive",
-			entitled: isEntitledSubscriptionStatus(sub?.status),
+			entitled: sub ? isEntitled(sub) : false,
+			// App-managed trial (no Stripe subscription behind it).
+			isTrial: Boolean(sub?.status === "trialing" && !sub.stripeSubscriptionId),
+			trialEndsAt: sub?.trialEndsAt ?? null,
 			creditBalance: balance,
 			currentPeriodEnd: sub?.currentPeriodEnd ?? null,
 			cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
@@ -158,6 +162,26 @@ export const billingRouter = router({
 			scheduledBillingCycle: sub?.scheduledBillingCycle ?? null,
 			scheduledChangeAt: sub?.scheduledChangeAt ?? null,
 		};
+	}),
+
+	trialEligibility: protectedProcedure.query(({ ctx }) =>
+		getTrialEligibility(ctx.db, ctx.session.userId),
+	),
+
+	startTrial: protectedProcedure.mutation(async ({ ctx }) => {
+		const result = await startTrial(ctx.db, ctx.session.userId);
+		if (!result.eligible) {
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message:
+					result.reason === "already_used"
+						? "You've already used your free trial."
+						: result.reason === "email_not_verified"
+							? "Verify your email to start a trial."
+							: "A free trial isn't available for this account.",
+			});
+		}
+		return result;
 	}),
 
 	getBalance: protectedProcedure.query(async ({ ctx }) => {

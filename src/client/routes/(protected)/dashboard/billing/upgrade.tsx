@@ -1,6 +1,7 @@
 import { ChangePlanDialog } from "@client/components/billing/ChangePlanDialog";
 import { PromoCodeBadge } from "@client/components/billing/PromoCodeBadge";
 import { SubscriptionChangeNotice } from "@client/components/billing/SubscriptionNotices";
+import { TrialOfferCard } from "@client/components/billing/TrialOfferCard";
 import { Alert, AlertDescription } from "@client/components/ui/alert";
 import { Badge } from "@client/components/ui/badge";
 import { Button } from "@client/components/ui/button";
@@ -33,9 +34,11 @@ import { cn } from "@client/lib/utils";
 import { classifyPlanChange } from "@shared/plan-change";
 import {
 	type BillingCycle,
+	getPlan,
 	maxYearlySavingPercent,
 	type PaidPlanId,
 	type PlanId,
+	TRIAL,
 	yearlySavingPercent,
 } from "@shared/plans";
 import { createFileRoute } from "@tanstack/react-router";
@@ -86,7 +89,9 @@ function UpgradePage() {
 	const plans = plansQuery.data ?? [];
 	const sub = subQuery.data;
 	const subscribed = Boolean(sub?.stripeSubscriptionId && sub.plan !== "free");
-	const currentPlan: PlanId = sub?.entitled ? sub.plan : "free";
+	// A no-card trial isn't a purchase: trial users can buy any plan,
+	// including the one they're trying.
+	const currentPlan: PlanId = sub?.entitled && !sub.isTrial ? sub.plan : "free";
 	const currentCycle: BillingCycle = sub?.billingCycle ?? "monthly";
 	const anyPaidAvailable = plans.some(
 		(p) => p.id !== "free" && (p.available.monthly || p.available.annual),
@@ -96,6 +101,9 @@ function UpgradePage() {
 	const actionFor = (planId: PlanId) => {
 		const plan = plans.find((p) => p.id === planId);
 		const available = plan?.available[billingCycle] ?? false;
+		if (planId === "free" && sub?.isTrial && sub.entitled) {
+			return { kind: "none" as const };
+		}
 		const isCurrent =
 			planId === currentPlan &&
 			(planId === "free" || !subscribed || currentCycle === billingCycle);
@@ -195,6 +203,7 @@ function UpgradePage() {
 			</div>
 
 			<SubscriptionChangeNotice />
+			<TrialOfferCard />
 			{!subscribed && <PromoCodeBadge />}
 
 			{plansQuery.isSuccess && !anyPaidAvailable && (
@@ -354,10 +363,17 @@ function UpgradePage() {
 			)}
 
 			<p className="text-center text-xs text-muted-foreground">
-				{t(
-					"upgrade.footer",
-					"Cancel anytime. No credit card required for Free.",
-				)}
+				{TRIAL.enabled
+					? t("upgrade.footerTrial", {
+							defaultValue:
+								"Try {{plan}} free for {{days}} days, no card required. Cancel paid plans anytime.",
+							plan: getPlan(TRIAL.plan).name,
+							days: TRIAL.days,
+						})
+					: t(
+							"upgrade.footer",
+							"Cancel anytime. No credit card required for Free.",
+						)}
 			</p>
 
 			<ChangePlanDialog

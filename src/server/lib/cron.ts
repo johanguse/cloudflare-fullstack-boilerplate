@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/cloudflare";
 import { initDb } from "../db";
 import { runScheduledCleanup } from "../services/cron-cleanup";
+import { expireTrials } from "../services/trial";
 import type { AppBindings } from "./types";
 
 type CronJob = {
@@ -18,6 +19,12 @@ export const CRON_JOBS: Record<string, CronJob[]> = {
 		{
 			name: "auth-cleanup",
 			run: (env) => runScheduledCleanup(initDb(env)),
+		},
+		{
+			name: "expire-trials",
+			run: async (env) => {
+				await expireTrials(initDb(env));
+			},
 		},
 	],
 };

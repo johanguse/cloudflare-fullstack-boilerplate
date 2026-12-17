@@ -26,3 +26,24 @@ export function isEntitledSubscriptionStatus(status?: string | null): boolean {
 		status ?? "",
 	);
 }
+
+/**
+ * Entitlement including app-managed trials (status "trialing" without a
+ * Stripe subscription), which stop counting the moment they expire rather
+ * than when the daily cleanup job runs.
+ */
+export function isEntitled(sub: {
+	status?: string | null;
+	stripeSubscriptionId?: string | null;
+	trialEndsAt?: Date | string | number | null;
+}): boolean {
+	if (!isEntitledSubscriptionStatus(sub.status)) return false;
+	if (
+		sub.status === "trialing" &&
+		!sub.stripeSubscriptionId &&
+		sub.trialEndsAt
+	) {
+		return new Date(sub.trialEndsAt).getTime() > Date.now();
+	}
+	return true;
+}

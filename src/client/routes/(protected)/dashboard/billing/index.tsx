@@ -1,6 +1,7 @@
 import { CancelSubscriptionDialog } from "@client/components/billing/CancelSubscriptionDialog";
 import { CreditPackages } from "@client/components/billing/CreditPackages";
 import { SubscriptionChangeNotice } from "@client/components/billing/SubscriptionNotices";
+import { TrialOfferCard } from "@client/components/billing/TrialOfferCard";
 import { Alert, AlertDescription } from "@client/components/ui/alert";
 import { Badge } from "@client/components/ui/badge";
 import { Button } from "@client/components/ui/button";
@@ -137,6 +138,7 @@ function BillingPage() {
 						</Alert>
 					)}
 					<SubscriptionChangeNotice />
+					<TrialOfferCard />
 					{/* Plan card */}
 					<Card>
 						<CardContent className="p-5">
