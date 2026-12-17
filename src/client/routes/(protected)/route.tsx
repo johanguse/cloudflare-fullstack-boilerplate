@@ -5,6 +5,7 @@ import {
 	Outlet,
 	useLocation,
 } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 export const Route = createFileRoute("/(protected)")({
@@ -15,6 +16,9 @@ function ProtectedLayout() {
 	const { t } = useTranslation();
 	const { data: session, isPending } = authClient.useSession();
 	const href = useLocation({ select: (l) => l.href });
+	// Capture the destination once: while <Navigate> transitions, this layout
+	// re-renders with the /login location and would nest the redirect forever.
+	const [redirectTo] = useState(href);
 
 	if (isPending) {
 		return (
@@ -30,7 +34,7 @@ function ProtectedLayout() {
 
 	if (!session?.user) {
 		// Remember the destination so sign-in can return here.
-		return <Navigate to="/login" search={{ redirect: href }} replace />;
+		return <Navigate to="/login" search={{ redirect: redirectTo }} replace />;
 	}
 
 	return <Outlet />;

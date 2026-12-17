@@ -20,8 +20,8 @@ const Devtools = import.meta.env.DEV
 			return {
 				default: () => (
 					<>
-						<TanStackRouterDevtools position="bottom-left" />
-						<ReactQueryDevtools buttonPosition="bottom-right" />
+						<TanStackRouterDevtools position="bottom-right" />
+						<ReactQueryDevtools buttonPosition="top-right" />
 					</>
 				),
 			};

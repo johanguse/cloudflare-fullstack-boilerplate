@@ -6,7 +6,7 @@ import {
 	useLocation,
 	useNavigate,
 } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -25,8 +25,13 @@ function AuthLayout() {
 
 	// Signed-in users don't belong on auth pages: continue to where they were
 	// headed (validated), e.g. after sign-in, OTP verification or OAuth.
+	// Redirect once: while the navigation is in flight this layout re-renders
+	// with the destination's location (no `redirect` param) and would
+	// otherwise override it with the fallback.
+	const redirected = useRef(false);
 	useEffect(() => {
-		if (isPending || !session?.user) return;
+		if (isPending || !session?.user || redirected.current) return;
+		redirected.current = true;
 		if (search.verified) {
 			toast.success(t("auth.verifyEmail.verifiedToast", "Email verified"));
 		}

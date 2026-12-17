@@ -71,37 +71,49 @@ app.use("*", authMiddleware);
 app.use("*", corsMiddleware);
 app.use("*", sessionMiddleware);
 app.use("*", timing());
-app.use(
-	"*",
-	secureHeaders({
-		contentSecurityPolicy: {
-			defaultSrc: ["'self'"],
-			// Turnstile + PostHog inject their own scripts.
-			scriptSrc: [
-				"'self'",
-				"https://challenges.cloudflare.com",
-				"https://*.posthog.com",
-				"https://*.i.posthog.com",
-			],
-			// Tailwind/shadcn and the generated invoice HTML use inline styles.
-			styleSrc: ["'self'", "'unsafe-inline'"],
-			imgSrc: ["'self'", "data:", "https:"],
-			fontSrc: ["'self'", "data:"],
-			connectSrc: [
-				"'self'",
-				"https://*.posthog.com",
-				"https://*.i.posthog.com",
-				"https://*.ingest.sentry.io",
-				"https://*.sentry.io",
-				"https://challenges.cloudflare.com",
-			],
-			frameSrc: ["https://challenges.cloudflare.com"],
-			frameAncestors: ["'none'"],
-			baseUri: ["'self'"],
-			formAction: ["'self'"],
-			objectSrc: ["'none'"],
-		},
-	}),
+// Built per environment: local dev needs Vite's inline React-refresh preamble
+// and the HMR websocket, which production must never allow.
+function contentSecurityPolicy(isDevelopment: boolean) {
+	return {
+		defaultSrc: ["'self'"],
+		// Turnstile + PostHog inject their own scripts.
+		scriptSrc: [
+			"'self'",
+			"https://challenges.cloudflare.com",
+			"https://*.posthog.com",
+			"https://*.i.posthog.com",
+			...(isDevelopment ? ["'unsafe-inline'"] : []),
+		],
+		// Tailwind/shadcn and the generated invoice HTML use inline styles.
+		styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+		imgSrc: ["'self'", "data:", "https:"],
+		fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
+		connectSrc: [
+			"'self'",
+			"https://*.posthog.com",
+			"https://*.i.posthog.com",
+			"https://*.ingest.sentry.io",
+			"https://*.sentry.io",
+			"https://challenges.cloudflare.com",
+			...(isDevelopment ? ["ws:", "wss:"] : []),
+		],
+		frameSrc: ["https://challenges.cloudflare.com"],
+		frameAncestors: ["'none'"],
+		baseUri: ["'self'"],
+		formAction: ["'self'"],
+		objectSrc: ["'none'"],
+	};
+}
+const prodSecureHeaders = secureHeaders({
+	contentSecurityPolicy: contentSecurityPolicy(false),
+});
+const devSecureHeaders = secureHeaders({
+	contentSecurityPolicy: contentSecurityPolicy(true),
+});
+app.use("*", (c, next) =>
+	c.env.ENVIRONMENT === "development"
+		? devSecureHeaders(c, next)
+		: prodSecureHeaders(c, next),
 );
 
 // Detect API subdomain to route API-only requests
