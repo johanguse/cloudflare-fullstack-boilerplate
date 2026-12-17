@@ -1,5 +1,7 @@
+import * as Sentry from "@sentry/react";
 import type { AppRouter } from "@server/routers/index";
 import {
+	MutationCache,
 	QueryCache,
 	QueryClient,
 	QueryClientProvider,
@@ -18,17 +20,55 @@ export const trpcClient = createTRPCClient<AppRouter>({
 	],
 });
 
+/** HTTP status carried by a tRPC client error, if any. */
+export function getHttpStatus(error: unknown): number | undefined {
+	return (error as { data?: { httpStatus?: number } } | null)?.data?.httpStatus;
+}
+
+// The router imports this module (through routes), so it can't be imported
+// here; main.tsx registers the navigation instead.
+let onUnauthorized: (() => void) | undefined;
+export function setUnauthorizedHandler(handler: () => void) {
+	onUnauthorized = handler;
+}
+
+function handleGlobalError(error: unknown, source: string) {
+	const status = getHttpStatus(error);
+	if (status === 401) {
+		onUnauthorized?.();
+		return;
+	}
+	// 4xx are expected user/session states; 5xx and non-HTTP failures
+	// (network, parse errors) are bugs worth reporting.
+	if (status === undefined || status >= 500) {
+		Sentry.captureException(error, { tags: { source } });
+	}
+}
+
 export const queryClient = new QueryClient({
 	queryCache: new QueryCache({
 		onError: (error, query) => {
+			handleGlobalError(error, "query-cache");
 			// Only surface *background* refetch failures globally — initial-load
 			// errors are already handled by each page's own error UI (e.g. the
 			// dashboard retry banner), so toasting them here would double-signal.
-			if (query.state.data !== undefined) {
+			if (query.state.data !== undefined && getHttpStatus(error) !== 401) {
 				toast.error(
 					error instanceof Error
 						? error.message
 						: "Something went wrong while refreshing data.",
+				);
+			}
+		},
+	}),
+	mutationCache: new MutationCache({
+		onError: (error, _variables, _context, mutation) => {
+			handleGlobalError(error, "mutation-cache");
+			// Toast only for mutations that don't handle their own errors, so
+			// call sites with an `onError` toast aren't double-signaled.
+			if (!mutation.options.onError && getHttpStatus(error) !== 401) {
+				toast.error(
+					error instanceof Error ? error.message : "Something went wrong.",
 				);
 			}
 		},
@@ -38,10 +78,11 @@ export const queryClient = new QueryClient({
 			staleTime: 30 * 1000,
 			// Don't retry client errors (auth/permission/validation) — retrying a
 			// 401/403/404 just delays the redirect and doubles load. Retry other
-			// (network/5xx) failures once.
+			// (network/5xx) failures once, and never in dev where retries only
+			// hide the first failure.
 			retry: (failureCount, error) => {
-				const status = (error as { data?: { httpStatus?: number } })?.data
-					?.httpStatus;
+				if (import.meta.env.DEV) return false;
+				const status = getHttpStatus(error);
 				if (status && status >= 400 && status < 500) return false;
 				return failureCount < 1;
 			},

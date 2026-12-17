@@ -1,3 +1,6 @@
+import { GeneralError } from "@client/components/errors/GeneralError";
+import { NotFoundError } from "@client/components/errors/NotFoundError";
+import { setUnauthorizedHandler } from "@client/lib/trpc-client";
 import * as Sentry from "@sentry/react";
 import { getSentryDataCollection } from "@shared/sentry";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
@@ -17,6 +20,14 @@ if (sentryDsn) {
 		integrations: [Sentry.browserTracingIntegration()],
 		tracesSampleRate: viteEnv === "production" ? 0.2 : 1.0,
 		dataCollection: getSentryDataCollection(),
+		// Browser noise that is never actionable: extensions, aborted fetches on
+		// navigation, and ResizeObserver loop warnings.
+		ignoreErrors: [
+			"ResizeObserver loop limit exceeded",
+			"ResizeObserver loop completed with undelivered notifications",
+			"AbortError",
+		],
+		denyUrls: [/^chrome-extension:\/\//, /^moz-extension:\/\//],
 	});
 }
 
@@ -25,10 +36,41 @@ if (posthogKey) {
 	posthog.init(posthogKey, {
 		api_host: import.meta.env.VITE_POSTHOG_HOST ?? "https://us.i.posthog.com",
 		person_profiles: "identified_only",
+		// SPA: capture a pageview on every client-side route change, not only
+		// the initial document load.
+		capture_pageview: "history_change",
 	});
 }
 
-const router = createRouter({ routeTree });
+// After a deploy, the previous build's hashed chunks no longer exist; a stale
+// tab's lazy import then fails. Reload once to pick up the new build. The time
+// guard stops a reload loop if the chunk is genuinely broken.
+window.addEventListener("vite:preloadError", (event) => {
+	const key = "app:chunk-reload-at";
+	const last = Number(sessionStorage.getItem(key) ?? 0);
+	if (Date.now() - last < 30_000) return;
+	sessionStorage.setItem(key, String(Date.now()));
+	event.preventDefault();
+	window.location.reload();
+});
+
+const router = createRouter({
+	routeTree,
+	defaultPreload: "intent",
+	defaultErrorComponent: GeneralError,
+	defaultNotFoundComponent: NotFoundError,
+});
+
+// An expired session surfaces as a tRPC 401: send the user to sign in and
+// bring them back to where they were.
+setUnauthorizedHandler(() => {
+	const { pathname, searchStr } = router.state.location;
+	if (pathname === "/login") return;
+	void router.navigate({
+		to: "/login",
+		search: { redirect: `${pathname}${searchStr}` },
+	});
+});
 
 declare module "@tanstack/react-router" {
 	interface Register {
@@ -47,7 +89,7 @@ const appTree = (
 
 ReactDOM.createRoot(rootElement).render(
 	sentryDsn ? (
-		<Sentry.ErrorBoundary fallback={<p>Something went wrong.</p>}>
+		<Sentry.ErrorBoundary fallback={<GeneralError />}>
 			{appTree}
 		</Sentry.ErrorBoundary>
 	) : (
