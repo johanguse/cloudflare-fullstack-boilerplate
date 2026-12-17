@@ -25,4 +25,9 @@ i18n
 		},
 	});
 
+// Screen readers, hyphenation and spellcheck rely on <html lang>.
+i18n.on("languageChanged", (lng) => {
+	if (typeof document !== "undefined") document.documentElement.lang = lng;
+});
+
 export default i18n;

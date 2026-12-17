@@ -1,4 +1,5 @@
 import { useTheme } from "@client/components/layout/ThemeProvider";
+import { THEME_OPTIONS } from "@client/components/layout/ThemeSwitch";
 import { startOnboardingTour } from "@client/components/onboarding/use-onboarding-tour";
 import {
 	Avatar,
@@ -16,8 +17,9 @@ import {
 	DropdownMenuTrigger,
 } from "@client/components/ui/dropdown-menu";
 import { SidebarMenuButton } from "@client/components/ui/sidebar";
+import { useChangeLanguage } from "@client/hooks/use-change-language";
 import { authClient } from "@client/lib/auth-client";
-import i18n from "@client/lib/i18n";
+import { LANGUAGES, resolveLanguage } from "@client/lib/languages";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	Check,
@@ -33,20 +35,9 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-const LANGUAGES = [
-	{ code: "en", label: "English", flag: "🇺🇸" },
-	{ code: "pt-BR", label: "Português (BR)", flag: "🇧🇷" },
-	{ code: "es", label: "Español", flag: "🇪🇸" },
-] as const;
-
-const THEMES = [
-	{ value: "light" as const, label: "Light", Icon: Sun },
-	{ value: "dark" as const, label: "Dark", Icon: Moon },
-	{ value: "system" as const, label: "System", Icon: Monitor },
-] as const;
-
 export function UserMenu() {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const changeLanguage = useChangeLanguage();
 	const { data: session } = authClient.useSession();
 	const { theme, setTheme } = useTheme();
 	const navigate = useNavigate();
@@ -74,7 +65,7 @@ export function UserMenu() {
 		startOnboardingTour();
 	};
 
-	const currentLang = i18n.language;
+	const currentLang = resolveLanguage(i18n.language);
 
 	return (
 		<DropdownMenu>
@@ -151,7 +142,7 @@ export function UserMenu() {
 						{t("userMenu.appearance", "Appearance")}
 					</DropdownMenuSubTrigger>
 					<DropdownMenuSubContent>
-						{THEMES.map(({ value, label, Icon }) => (
+						{THEME_OPTIONS.map(({ value, label, Icon }) => (
 							<DropdownMenuItem key={value} onClick={() => setTheme(value)}>
 								<Icon className="size-4" />
 								{t(`userMenu.theme.${value}`, label)}
@@ -171,12 +162,11 @@ export function UserMenu() {
 						{LANGUAGES.map((lang) => (
 							<DropdownMenuItem
 								key={lang.code}
-								onClick={() => i18n.changeLanguage(lang.code)}
+								onClick={() => changeLanguage(lang.code)}
 							>
 								<span>{lang.flag}</span>
 								<span>{lang.label}</span>
-								{(currentLang === lang.code ||
-									currentLang.startsWith(lang.code.split("-")[0])) && (
+								{currentLang === lang.code && (
 									<Check className="ml-auto size-3.5" />
 								)}
 							</DropdownMenuItem>
