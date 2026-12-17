@@ -73,6 +73,8 @@ interface FixtureOptions {
 		status: string;
 		lastStripeEventCreated: number;
 	} | null;
+	/** Simulates the guarded subscription UPDATE matching no rows (stale event). */
+	subscriptionUpdateMatches?: boolean;
 	creditPurchaseRow?: {
 		id: string;
 		userId: string;
@@ -136,6 +138,12 @@ function createRouteFixture(opts: FixtureOptions = {}) {
 								};
 							}
 							webhookStatuses.set("evt_local", nextStatus);
+						}
+						if (
+							table === subscriptions &&
+							opts.subscriptionUpdateMatches === false
+						) {
+							return { returning: async () => [] };
 						}
 						return {
 							returning: async () => [{ id: "evt_local" }],
@@ -517,6 +525,26 @@ describe("Stripe subscription, credit pack, refund, and invoice webhook handlers
 		const subUpdate = updated.find((u) => u.table === subscriptions);
 		expect(subUpdate?.values).toMatchObject({ status: "past_due" });
 		expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(1);
+	});
+
+	it("ignores a stale invoice.payment_failed and does not email", async () => {
+		const { app, updated } = createRouteFixture({
+			subscriptionUpdateMatches: false,
+		});
+		await deliver(app, "invoice.payment_failed", {
+			id: "in_fail_stale",
+			customer: "cus_local",
+			parent: {
+				type: "subscription_details",
+				subscription_details: { subscription: "sub_local" },
+			},
+		});
+		const subUpdate = updated.find((u) => u.table === subscriptions);
+		expect(subUpdate?.values).toMatchObject({
+			status: "past_due",
+			lastStripeEventCreated: 1_800_000_000,
+		});
+		expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
 	});
 
 	it("claws back refunded credit pack and sends refund confirmation email", async () => {

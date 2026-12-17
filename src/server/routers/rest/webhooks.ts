@@ -607,10 +607,33 @@ export async function processStripeWebhookEvent(params: {
 				}
 				if (!sub) break;
 
-				await db
+				// Same stale-event guard as subscription.updated: a late or redelivered
+				// payment_failed must not flip a recovered (or canceled) subscription
+				// back to past_due, nor email the user about a failure already fixed.
+				const flagged = await db
 					.update(billingSchema.subscriptions)
-					.set({ status: "past_due", updatedAt: new Date() })
-					.where(eq(billingSchema.subscriptions.userId, sub.userId));
+					.set({
+						status: "past_due",
+						lastStripeEventCreated: eventCreated,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(billingSchema.subscriptions.userId, sub.userId),
+							lte(
+								billingSchema.subscriptions.lastStripeEventCreated,
+								eventCreated,
+							),
+							ne(billingSchema.subscriptions.status, "canceled"),
+						),
+					)
+					.returning({ userId: billingSchema.subscriptions.userId });
+				if (flagged.length === 0) {
+					console.warn(
+						`[stripe] Ignoring stale invoice.payment_failed (${event.id}) for user ${sub.userId}`,
+					);
+					break;
+				}
 
 				const failedUserId = sub.userId;
 				scheduleBackground(
