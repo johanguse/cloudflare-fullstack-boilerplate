@@ -40,13 +40,25 @@ function MiniProgress({
 export function SidebarPlanCard() {
 	const { state } = useSidebar();
 	const { t } = useTranslation();
-	const { data, isPending } = trpc.billing.getSubscription.useQuery();
+	// Always refetch on mount so the card reflects plan changes made in Stripe
+	// (portal, checkout return) without waiting for the stale time.
+	const { data, isPending } = trpc.billing.getSubscription.useQuery(undefined, {
+		refetchOnMount: "always",
+	});
 
 	const plan = data?.plan ?? "free";
 	const isPaid = plan !== "free";
 	const planLabel = plan.charAt(0).toUpperCase() + plan.slice(1);
 	const credits = data?.creditBalance ?? 0;
 	const cancelAtEnd = data?.cancelAtPeriodEnd ?? false;
+	const status = data?.status ?? "inactive";
+	const statusBadge = cancelAtEnd
+		? { label: t("sidebar.plan.canceling", "Canceling"), destructive: true }
+		: status === "past_due"
+			? { label: t("sidebar.plan.pastDue", "Past due"), destructive: true }
+			: status === "trialing"
+				? { label: t("sidebar.plan.trial", "Trial"), destructive: false }
+				: { label: t("sidebar.plan.active", "Active"), destructive: false };
 	const renewDate = data?.currentPeriodEnd
 		? formatDate(data.currentPeriodEnd, {
 				month: "short",
@@ -145,10 +157,10 @@ export function SidebarPlanCard() {
 					<span className="text-sm font-medium">{planLabel}</span>
 				</div>
 				<Badge
-					variant={cancelAtEnd ? "destructive" : "secondary"}
+					variant={statusBadge.destructive ? "destructive" : "secondary"}
 					className="h-5 rounded-full px-2 text-[10px] font-semibold tracking-wider uppercase"
 				>
-					{cancelAtEnd ? t("sidebar.plan.canceling", "Canceling") : "Pro"}
+					{statusBadge.label}
 				</Badge>
 			</div>
 

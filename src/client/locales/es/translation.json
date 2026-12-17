@@ -184,7 +184,7 @@
 		"currentPlan": "Plan actual",
 		"upgrade": "Mejorar",
 		"downgrade": "Degradar vía portal",
-		"footer": "Todos los planes incluyen un período de prueba gratuito de 14 días. Cancela cuando quieras. No se requiere tarjeta de crédito para el plan Free.",
+		"footer": "Cancela cuando quieras. No se requiere tarjeta de crédito para el plan Free.",
 		"perMonth": "/mes",
 		"noCheckoutUrl": "No se devolvió URL de pago",
 		"priceNotConfigured": "ID de precio de Stripe no configurado. Establece VITE_STRIPE_PRICE_* en .env.",

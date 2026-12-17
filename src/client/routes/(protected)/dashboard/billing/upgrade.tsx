@@ -340,7 +340,7 @@ function UpgradePage() {
 			<p className="text-center text-xs text-muted-foreground">
 				{t(
 					"upgrade.footer",
-					"All plans include a 14-day free trial. Cancel anytime. No credit card required for Free.",
+					"Cancel anytime. No credit card required for Free.",
 				)}
 			</p>
 		</div>
