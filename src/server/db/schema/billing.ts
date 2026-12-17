@@ -27,6 +27,12 @@ export const subscriptions = sqliteTable("subscriptions", {
 		.notNull()
 		.default(false),
 	creditBalance: integer("credit_balance").notNull().default(0),
+	// Unix timestamp (seconds) of the newest applied Stripe subscription event.
+	// Guards against out-of-order or stale webhook redeliveries reviving a
+	// canceled subscription or overwriting a newer plan change.
+	lastStripeEventCreated: integer("last_stripe_event_created")
+		.notNull()
+		.default(0),
 	createdAt: integer("created_at", { mode: "timestamp" })
 		.notNull()
 		.$defaultFn(() => new Date()),
@@ -56,6 +62,10 @@ export const creditTransactions = sqliteTable("credit_transactions", {
 	}).notNull(),
 	description: text("description").notNull(),
 	stripePaymentIntentId: text("stripe_payment_intent_id"),
+	// Optional business-level idempotency key (e.g. `sub_checkout:cs_...`,
+	// `invoice_renewal:in_...`, `credit_checkout:cs_...`, `refund_pack:ch_...`)
+	// so concurrent checkout verification and webhook deliveries never double-grant.
+	idempotencyKey: text("idempotency_key").unique(),
 	balanceAfter: integer("balance_after").notNull().default(0),
 	createdAt: integer("created_at", { mode: "timestamp" })
 		.notNull()
@@ -81,12 +91,22 @@ export const creditPackages = sqliteTable("credit_packages", {
 export type CreditPackage = typeof creditPackages.$inferSelect;
 export type NewCreditPackage = typeof creditPackages.$inferInsert;
 
-// Processed Stripe webhook events — used to make webhook handling idempotent.
-// Stripe guarantees at-least-once delivery and retries on any non-2xx, so every
-// event id is recorded before its side effects run and rejected on redelivery.
+// Stripe webhook event audit & deduplication log.
+// Tracks status across ingestion -> queue -> processing -> processed | failed
+// so failed deliveries remain retryable (never silently swallowed as duplicates)
+// while processed/in-flight events ignore redeliveries.
 export const webhookEvents = sqliteTable("webhook_events", {
 	id: text("id").primaryKey(), // Stripe event.id
 	type: text("type").notNull(),
+	stripeCreatedAt: integer("stripe_created_at", { mode: "timestamp" }),
+	status: text("status", {
+		enum: ["received", "queued", "processing", "processed", "failed"],
+	})
+		.notNull()
+		.default("received"),
+	attempts: integer("attempts").notNull().default(0),
+	lastError: text("last_error"),
+	processedAt: integer("processed_at", { mode: "timestamp" }),
 	createdAt: integer("created_at", { mode: "timestamp" })
 		.notNull()
 		.$defaultFn(() => new Date()),

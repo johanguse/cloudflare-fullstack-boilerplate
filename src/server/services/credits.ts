@@ -39,14 +39,27 @@ export async function addCredits(
 	type: schema.NewCreditTransaction["type"],
 	description: string,
 	stripePaymentIntentId?: string,
-): Promise<void> {
-	await db.transaction(async (tx) => {
-		let sub = await tx
-			.select()
+	idempotencyKey?: string,
+): Promise<{ applied: boolean; balanceAfter: number }> {
+	return db.transaction(async (tx) => {
+		if (idempotencyKey) {
+			const existing = await tx
+				.select({ balanceAfter: schema.creditTransactions.balanceAfter })
+				.from(schema.creditTransactions)
+				.where(eq(schema.creditTransactions.idempotencyKey, idempotencyKey))
+				.get();
+			if (existing) {
+				return { applied: false, balanceAfter: existing.balanceAfter };
+			}
+		}
+
+		const sub = await tx
+			.select({ creditBalance: schema.subscriptions.creditBalance })
 			.from(schema.subscriptions)
 			.where(eq(schema.subscriptions.userId, userId))
 			.get();
 
+		let balanceAfter: number;
 		if (!sub) {
 			const newSub: schema.NewSubscription = {
 				id: nanoid(),
@@ -55,22 +68,20 @@ export async function addCredits(
 				creditBalance: amount,
 			};
 			await tx.insert(schema.subscriptions).values(newSub);
-			sub = await tx
-				.select()
-				.from(schema.subscriptions)
-				.where(eq(schema.subscriptions.userId, userId))
-				.get();
+			// Inserting `creditBalance: amount` sets the authoritative balance to `amount`
+			// (not `sub.creditBalance + amount`, which previously doubled it).
+			balanceAfter = amount;
 		} else {
-			await tx
+			const updated = await tx
 				.update(schema.subscriptions)
 				.set({
 					creditBalance: sql`credit_balance + ${amount}`,
 					updatedAt: new Date(),
 				})
-				.where(eq(schema.subscriptions.userId, userId));
+				.where(eq(schema.subscriptions.userId, userId))
+				.returning({ creditBalance: schema.subscriptions.creditBalance });
+			balanceAfter = updated[0]?.creditBalance ?? sub.creditBalance + amount;
 		}
-
-		const balanceAfter = (sub?.creditBalance ?? 0) + amount;
 
 		await tx.insert(schema.creditTransactions).values({
 			id: nanoid(),
@@ -79,8 +90,83 @@ export async function addCredits(
 			type,
 			description,
 			stripePaymentIntentId: stripePaymentIntentId ?? null,
+			idempotencyKey: idempotencyKey ?? null,
 			balanceAfter,
 		});
+
+		return { applied: true, balanceAfter };
+	});
+}
+
+/**
+ * Claw back refunded credit-pack credits without ever letting `credit_balance`
+ * go negative. Idempotent when `idempotencyKey` is supplied.
+ */
+export async function clawbackCredits(
+	db: DBInstance,
+	userId: string,
+	amount: number,
+	description: string,
+	opts: {
+		stripePaymentIntentId?: string | null;
+		idempotencyKey?: string;
+	} = {},
+): Promise<{ applied: boolean; removed: number; balanceAfter: number }> {
+	return db.transaction(async (tx) => {
+		if (opts.idempotencyKey) {
+			const existing = await tx
+				.select({
+					amount: schema.creditTransactions.amount,
+					balanceAfter: schema.creditTransactions.balanceAfter,
+				})
+				.from(schema.creditTransactions)
+				.where(
+					eq(schema.creditTransactions.idempotencyKey, opts.idempotencyKey),
+				)
+				.get();
+			if (existing) {
+				return {
+					applied: false,
+					removed: Math.abs(existing.amount),
+					balanceAfter: existing.balanceAfter,
+				};
+			}
+		}
+
+		const sub = await tx
+			.select({ creditBalance: schema.subscriptions.creditBalance })
+			.from(schema.subscriptions)
+			.where(eq(schema.subscriptions.userId, userId))
+			.get();
+
+		if (!sub) {
+			return { applied: false, removed: 0, balanceAfter: 0 };
+		}
+
+		const removed = Math.min(sub.creditBalance, Math.max(0, amount));
+		const updated = await tx
+			.update(schema.subscriptions)
+			.set({
+				creditBalance: sql`MAX(0, credit_balance - ${removed})`,
+				updatedAt: new Date(),
+			})
+			.where(eq(schema.subscriptions.userId, userId))
+			.returning({ creditBalance: schema.subscriptions.creditBalance });
+		const balanceAfter =
+			updated[0]?.creditBalance ?? Math.max(0, sub.creditBalance - removed);
+
+		await tx.insert(schema.creditTransactions).values({
+			id: nanoid(),
+			userId,
+			amount: -removed,
+			type: "refund",
+			description,
+			stripePaymentIntentId: opts.stripePaymentIntentId ?? null,
+			idempotencyKey: opts.idempotencyKey ?? null,
+			balanceAfter,
+		});
+
+		return { applied: true, removed, balanceAfter };
 	});
 }
 
@@ -142,7 +228,10 @@ export async function deductCredits(
 			const [prefs, u, locale] = await Promise.all([
 				getNotificationPrefs(db, userId),
 				db
-					.select({ email: userSchema.user.email })
+					.select({
+						email: userSchema.user.email,
+						name: userSchema.user.name,
+					})
 					.from(userSchema.user)
 					.where(eq(userSchema.user.id, userId))
 					.get(),
@@ -153,7 +242,7 @@ export async function deductCredits(
 					await sendLowBalanceEmail(
 						notify.env,
 						notify.config,
-						u.email,
+						{ email: u.email, name: u.name },
 						newBalance,
 						LOW_CREDIT_NOTIFY_THRESHOLD,
 						locale,

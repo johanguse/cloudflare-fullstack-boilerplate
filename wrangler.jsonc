@@ -27,23 +27,24 @@
 	},
 	"routes": [
 		{
-			"pattern": "app.yourdomain.com",
+			"pattern": "app.cfstack.fans",
+			"zone_name": "cfstack.fans",
 			"custom_domain": true
 		},
 		{
-			"pattern": "api.yourdomain.com",
+			"pattern": "api.cfstack.fans",
+			"zone_name": "cfstack.fans",
 			"custom_domain": true
 		}
 	],
 	// Non-sensitive environment variables (safe to commit)
 	"vars": {
 		"ENVIRONMENT": "production",
-		"APP_NAME": "My SaaS",
-		"APP_URL": "https://app.yourdomain.com",
-		"BETTER_AUTH_URL": "https://app.yourdomain.com",
-		"TRUSTED_ORIGINS": "https://app.yourdomain.com,https://api.yourdomain.com",
-		"FROM_EMAIL": "no-reply@yourdomain.com",
-		"STRIPE_API_VERSION": "2025-12-15.clover",
+		"APP_NAME": "CF Full Stack",
+		"APP_URL": "https://app.cfstack.fans",
+		"BETTER_AUTH_URL": "https://app.cfstack.fans",
+		"TRUSTED_ORIGINS": "https://app.cfstack.fans,https://api.cfstack.fans,https://cfstack.fans,https://www.cfstack.fans",
+		"FROM_EMAIL": "no-reply@notification.cfstack.fans",
 		"FISCAL_NACIONAL_ENVIRONMENT": "production",
 		// Stripe Product/Price IDs (non-sensitive, safe in config)
 		// Fill in after creating products in Stripe Dashboard
@@ -65,56 +66,34 @@
 		{
 			"binding": "DB",
 			"database_name": "cf-boilerplate-db",
-			// Run: wrangler d1 create cf-boilerplate-db
-			// Then paste the database_id here
-			"database_id": "<TO_BE_PROVISIONED>",
+			"database_id": "fff1ac2c-98f0-49e1-aada-829c3109900b",
 			"migrations_dir": "src/server/db/migrations"
-		},
-		{
-			"binding": "cf_boilerplate_db",
-			"database_name": "cf-boilerplate-db",
-			"database_id": "fff1ac2c-98f0-49e1-aada-829c3109900b"
-		},
-		{
-			"binding": "cf_boilerplate_staging",
-			"database_name": "cf-boilerplate-staging",
-			"database_id": "17d886d1-fb7d-49fa-8103-054d9c946625"
 		}
 	],
 	// KV Namespaces
 	"kv_namespaces": [
 		{
 			"binding": "SESSION_KV",
-			// Run: wrangler kv namespace create cf-boilerplate_SESSION_KV
-			"id": "<TO_BE_PROVISIONED>"
+			"id": "dd6ed05e898d4911bc850a61fbe296a0"
 		},
 		{
 			"binding": "CACHE_KV",
-			// Run: wrangler kv namespace create cf-boilerplate_CACHE_KV
-			"id": "<TO_BE_PROVISIONED>"
+			"id": "1b4750a4c46d4b3389f863c7bd3a6fed"
 		}
 	],
 	// R2 Object Storage (invoices, PDFs, NFSe XML)
 	"r2_buckets": [
 		{
 			"binding": "STORAGE",
-			// Run: wrangler r2 bucket create cf-boilerplate-storage
 			"bucket_name": "cf-boilerplate-storage"
-		},
-		{
-			"bucket_name": "cf-boilerplate-storage",
-			"binding": "cf_boilerplate_storage"
-		},
-		{
-			"bucket_name": "cf-boilerplate-storage-staging",
-			"binding": "cf_boilerplate_storage_staging"
 		}
 	],
 	// Cloudflare Email Service (Workers binding — no API key needed)
 	"send_email": [
 		{
-			"name": "EMAIL"
-			// Run: wrangler email sending enable yourdomain.com
+			"name": "EMAIL",
+			"remote": true
+			// Enabled via: wrangler email sending enable notification.cfstack.fans
 		}
 	],
 	// Cloudflare Workflows
@@ -125,6 +104,26 @@
 			"class_name": "NfseGenerationWorkflow"
 		}
 	],
+	// Cloudflare Queues — decouples Stripe webhook HTTP acknowledgement from
+	// downstream Stripe API / PTAX calls, D1 writes, and transactional emails.
+	"queues": {
+		"producers": [
+			{
+				"binding": "STRIPE_WEBHOOK_QUEUE",
+				"queue": "cf-boilerplate-stripe-webhooks"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "cf-boilerplate-stripe-webhooks",
+				"max_batch_size": 5,
+				"max_batch_timeout": 2,
+				"max_retries": 5,
+				"max_concurrency": 1,
+				"dead_letter_queue": "cf-boilerplate-stripe-webhooks-dlq"
+			}
+		]
+	},
 	// Secrets are managed via `wrangler secret put NAME`
 	// NEVER hardcode secrets here. See .dev.vars.example for the full list.
 	// Required production secrets:
@@ -149,7 +148,7 @@
 			"minify": true,
 			"assets": {
 				"binding": "ASSETS",
-				"directory": "./dist/staging/client",
+				"directory": "./dist/client",
 				"run_worker_first": true,
 				"not_found_handling": "single-page-application"
 			},
@@ -158,24 +157,23 @@
 			},
 			"routes": [
 				{
-					"pattern": "staging.yourdomain.com",
-					"zone_name": "yourdomain.com",
+					"pattern": "staging.cfstack.fans",
+					"zone_name": "cfstack.fans",
 					"custom_domain": true
 				},
 				{
-					"pattern": "api-staging.yourdomain.com",
-					"zone_name": "yourdomain.com",
+					"pattern": "api-staging.cfstack.fans",
+					"zone_name": "cfstack.fans",
 					"custom_domain": true
 				}
 			],
 			"vars": {
 				"ENVIRONMENT": "staging",
-				"APP_NAME": "My SaaS [Staging]",
-				"APP_URL": "https://staging.yourdomain.com",
-				"BETTER_AUTH_URL": "https://staging.yourdomain.com",
-				"TRUSTED_ORIGINS": "https://staging.yourdomain.com,https://api-staging.yourdomain.com",
-				"FROM_EMAIL": "no-reply@yourdomain.com",
-				"STRIPE_API_VERSION": "2025-12-15.clover",
+				"APP_NAME": "CF Full Stack [Staging]",
+				"APP_URL": "https://staging.cfstack.fans",
+				"BETTER_AUTH_URL": "https://staging.cfstack.fans",
+				"TRUSTED_ORIGINS": "https://staging.cfstack.fans,https://api-staging.cfstack.fans,https://cfstack.fans",
+				"FROM_EMAIL": "no-reply@notification.cfstack.fans",
 				"FISCAL_NACIONAL_ENVIRONMENT": "staging",
 				// Staging Stripe IDs (test mode) — fill after creating in Stripe sandbox
 				"STRIPE_PRODUCT_STARTER": "",
@@ -195,21 +193,18 @@
 				{
 					"binding": "DB",
 					"database_name": "cf-boilerplate-staging",
-					// Run: wrangler d1 create cf-boilerplate-staging
-					"database_id": "<TO_BE_PROVISIONED>",
+					"database_id": "17d886d1-fb7d-49fa-8103-054d9c946625",
 					"migrations_dir": "src/server/db/migrations"
 				}
 			],
 			"kv_namespaces": [
 				{
 					"binding": "SESSION_KV",
-					// Run: wrangler kv namespace create cf-boilerplate_SESSION_KV_STAGING
-					"id": "<TO_BE_PROVISIONED>"
+					"id": "d49ad0b51bae43d68da91477ee72437a"
 				},
 				{
 					"binding": "CACHE_KV",
-					// Run: wrangler kv namespace create cf-boilerplate_CACHE_KV_STAGING
-					"id": "<TO_BE_PROVISIONED>"
+					"id": "4ba4006ff56242ba8c8f756d8d09cab5"
 				}
 			],
 			"r2_buckets": [
@@ -220,7 +215,8 @@
 			],
 			"send_email": [
 				{
-					"name": "EMAIL"
+					"name": "EMAIL",
+					"remote": true
 				}
 			],
 			"workflows": [
@@ -229,7 +225,25 @@
 					"binding": "NFSE_WORKFLOW",
 					"class_name": "NfseGenerationWorkflow"
 				}
-			]
+			],
+			"queues": {
+				"producers": [
+					{
+						"binding": "STRIPE_WEBHOOK_QUEUE",
+						"queue": "cf-boilerplate-stripe-webhooks-staging"
+					}
+				],
+				"consumers": [
+					{
+						"queue": "cf-boilerplate-stripe-webhooks-staging",
+						"max_batch_size": 5,
+						"max_batch_timeout": 2,
+						"max_retries": 5,
+						"max_concurrency": 1,
+						"dead_letter_queue": "cf-boilerplate-stripe-webhooks-dlq-staging"
+					}
+				]
+			}
 			// Staging secrets: `wrangler secret put NAME --env staging`
 		},
 		// --------------------------------
@@ -264,6 +278,24 @@
 					"bucket_name": "cf-boilerplate-storage-staging"
 				}
 			],
+			"queues": {
+				"producers": [
+					{
+						"binding": "STRIPE_WEBHOOK_QUEUE",
+						"queue": "cf-boilerplate-stripe-webhooks"
+					}
+				],
+				"consumers": [
+					{
+						"queue": "cf-boilerplate-stripe-webhooks",
+						"max_batch_size": 5,
+						"max_batch_timeout": 2,
+						"max_retries": 5,
+						"max_concurrency": 1,
+						"dead_letter_queue": "cf-boilerplate-stripe-webhooks-dlq"
+					}
+				]
+			},
 			"vars": {
 				"ENVIRONMENT": "development",
 				"APP_NAME": "[Dev] My SaaS",

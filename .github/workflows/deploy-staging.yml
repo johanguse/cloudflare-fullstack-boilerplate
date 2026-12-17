@@ -1,0 +1,148 @@
+name: Deploy to Staging
+
+on:
+  push:
+    branches-ignore:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: staging-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLOUDFLARE_ENVIRONMENT: staging
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  NODE_VERSION: "24"
+
+permissions:
+  contents: read
+  deployments: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  deploy:
+    name: Deploy to Staging (staging.cfstack.fans)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint & format check
+        run: bun run check
+
+      - name: Run tests
+        run: |
+          bun run db:migrate:local
+          bun run db:seed:local
+          bun run test
+
+      - name: Build for Staging
+        run: bun run build:staging
+        env:
+          CLOUDFLARE_ENVIRONMENT: staging
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+
+      - name: Verify build output
+        run: |
+          ls -la dist
+          ls -la dist/client
+          test -f dist/staging/index.js
+          test -f dist/client/index.html
+
+      - name: Apply D1 migrations (staging)
+        run: bun run db:migrate:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy to Cloudflare Workers (Staging)
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --env staging --config ./wrangler.jsonc --minify
+          wranglerVersion: latest
+
+      - name: Comment on PR with staging link
+        if: github.event_name == 'push' && success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const branch = context.ref.replace('refs/heads/', '');
+            const deploymentUrl = 'https://staging.cfstack.fans';
+            const apiUrl = 'https://api-staging.cfstack.fans';
+            const shortSha = context.sha.slice(0, 7);
+
+            const { data: pulls } = await github.rest.pulls.list({
+              owner,
+              repo,
+              head: `${owner}:${branch}`,
+              state: 'open',
+              per_page: 10,
+            });
+
+            if (pulls.length === 0) {
+              core.info(`No open PR found for branch ${branch}; skipping staging comment.`);
+              return;
+            }
+
+            for (const pull of pulls) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull.number,
+                body: [
+                  'Deployed to staging successfully.',
+                  '',
+                  `**Branch:** \`${branch}\``,
+                  `**Commit:** \`${shortSha}\``,
+                  `[View staging](${deploymentUrl})`,
+                  `[View staging API](${apiUrl})`,
+                ].join('\n'),
+              });
+            }
+
+      - name: Deployment summary
+        run: |
+          echo "## Staging Deployment Complete" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Branch:** ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Frontend:** https://staging.cfstack.fans" >> "$GITHUB_STEP_SUMMARY"
+          echo "**API:** https://api-staging.cfstack.fans" >> "$GITHUB_STEP_SUMMARY"

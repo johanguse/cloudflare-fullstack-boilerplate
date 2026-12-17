@@ -32,20 +32,40 @@ wrangler secret put STRIPE_API_KEY
 wrangler secret put STRIPE_API_KEY --env staging
 ```
 
-## 4. Webhook endpoint
+## 4. Cloudflare Queue & webhook endpoint
 
-1. In Stripe → **Developers → Webhooks**, **Add endpoint**.
-2. URL:
+Stripe webhook deliveries are verified asynchronously (`constructEventAsync`),
+persisted in `webhook_events` by `event.id` with a state machine (`received` →
+`queued` → `processing` → `processed` | `failed`), and processed asynchronously
+through a Cloudflare Queue (`STRIPE_WEBHOOK_QUEUE`) with a dead-letter queue
+so Stripe receives `200 OK` within milliseconds even when upstream Stripe or
+BCB PTAX calls are slow.
+
+1. Provision the Stripe webhook queue and its dead-letter queue per environment
+   before deploying `wrangler.jsonc`:
+
+```bash
+wrangler queues create cf-boilerplate-stripe-webhooks
+wrangler queues create cf-boilerplate-stripe-webhooks-dlq
+wrangler queues create cf-boilerplate-stripe-webhooks-staging
+wrangler queues create cf-boilerplate-stripe-webhooks-dlq-staging
+```
+
+2. In Stripe → **Developers → Webhooks**, **Add endpoint**.
+3. URL:
    - Production: `https://api.yourdomain.com/api/v1/webhooks/stripe` (or your chosen API host + path).
    - Local: use Stripe CLI (see below).
-3. Events to send (minimum set used by the boilerplate — add more if you extend handlers):
-   - `checkout.session.completed`
-   - `invoice.payment_succeeded`
-   - `customer.subscription.updated`
-   - `customer.subscription.deleted`
-   - (Add others your `webhooks.ts` handles.)
+4. Events to send:
+   - `checkout.session.completed` (subscriptions + one-time credit packs)
+   - `checkout.session.expired` (abandoned checkout tracking)
+   - `customer.subscription.updated` (plan changes, status transitions, period sync)
+   - `customer.subscription.deleted` (downgrades to Free)
+   - `invoice.payment_succeeded` (renewal credits, invoice creation, receipt email, NFSe)
+   - `invoice.payment_failed` (marks `past_due`, sends payment-failed email)
+   - `charge.refunded` (credit-pack clawback or full-refund cancellation + refund confirmation email)
+   - `charge.dispute.created` / `charge.dispute.funds_withdrawn` (marks invoice/NFSe disputed or cancelled)
 
-4. Copy the **Signing secret** (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`:
+5. Copy the **Signing secret** (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`:
 
 ```bash
 wrangler secret put STRIPE_WEBHOOK_SECRET
@@ -65,7 +85,9 @@ Use the CLI signing secret in `.dev.vars` while developing.
 
 ## 6. API version
 
-`STRIPE_API_VERSION` in `wrangler.jsonc` should match the version configured in your Stripe Dashboard **Developers → API version**. Update in lockstep with `stripe` npm package major releases if you bump the API version.
+The Stripe SDK client in `src/server/services/billing.ts` tracks
+`Stripe.API_VERSION` from the installed `stripe` package automatically so SDK
+upgrades stay in lockstep with Stripe's TypeScript types.
 
 ## 7. Customer Portal (optional)
 

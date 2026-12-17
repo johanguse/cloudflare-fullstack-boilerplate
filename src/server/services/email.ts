@@ -2,7 +2,12 @@ import { getEmailT } from "../emails/i18n";
 import { renderInvoiceEmail } from "../emails/invoice";
 import { renderLowBalanceAlertEmail } from "../emails/low-balance-alert";
 import { renderNfseIssuedEmail } from "../emails/nfse-issued";
+import { renderPaymentFailedEmail } from "../emails/payment-failed";
 import { renderPaymentReceiptEmail } from "../emails/payment-receipt";
+import {
+	type RefundEmailKind,
+	renderRefundConfirmationEmail,
+} from "../emails/refund-confirmation";
 import { renderResetPasswordEmail } from "../emails/reset-password";
 import { renderSubscriptionChangedEmail } from "../emails/subscription-changed";
 import { renderVerifyEmail } from "../emails/verify-email";
@@ -10,11 +15,38 @@ import { renderWelcomeEmail } from "../emails/welcome";
 import type { AppConfig } from "../lib/config";
 import type { AppEnv } from "../lib/types";
 
+export interface EmailContact {
+	email: string;
+	name?: string | null;
+}
+
+export type EmailRecipient = string | EmailContact;
+
 export interface SendEmailParams {
-	to: string;
+	to: EmailRecipient;
+	fromName?: string;
 	subject: string;
 	html: string;
 	text?: string;
+}
+
+export interface SendEmailResult {
+	ok: boolean;
+	messageId?: string;
+	skipped?: boolean;
+	error?: string;
+}
+
+function formatAddress(recipient: EmailRecipient): string | EmailAddress {
+	if (typeof recipient === "string") return recipient;
+	const name = recipient.name?.trim();
+	return name ? { email: recipient.email, name } : recipient.email;
+}
+
+function formatAddressForLog(recipient: EmailRecipient): string {
+	if (typeof recipient === "string") return recipient;
+	const name = recipient.name?.trim();
+	return name ? `${name} <${recipient.email}>` : recipient.email;
 }
 
 export function canSendWithCloudflareEmail(env: AppEnv): boolean {
@@ -29,30 +61,36 @@ export async function sendEmail(
 	env: AppEnv,
 	config: AppConfig,
 	params: SendEmailParams,
-): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
-	const { to, subject, html, text } = params;
+): Promise<SendEmailResult> {
+	const { to, fromName, subject, html, text } = params;
+	const toLabel = formatAddressForLog(to);
 
 	if (config.isDevelopment) {
-		console.info(`[email][dev] to=${to} subject=${subject}`);
+		console.info(`[email][dev] to=${toLabel} subject=${subject}`);
 		return { ok: true, skipped: true };
 	}
 
 	if (!env.EMAIL) {
 		console.warn(
-			`[email] No EMAIL binding — skipped send to ${to} (${subject})`,
+			`[email] No EMAIL binding — skipped send to ${toLabel} (${subject})`,
 		);
 		return { ok: false, skipped: true };
 	}
 
+	const senderName = (fromName ?? config.appName).trim();
+	const from: string | EmailAddress = senderName
+		? { email: config.fromEmail, name: senderName }
+		: config.fromEmail;
+
 	try {
-		await env.EMAIL.send({
-			from: config.fromEmail,
-			to,
+		const response = await env.EMAIL.send({
+			from,
+			to: formatAddress(to),
 			subject,
 			html,
 			text: text ?? stripHtml(html),
 		});
-		return { ok: true };
+		return { ok: true, messageId: response?.messageId };
 	} catch (e) {
 		const message = e instanceof Error ? e.message : String(e);
 		console.error(`[email] send failed: ${message}`);
@@ -78,14 +116,15 @@ export async function sendWelcomeEmail(
 	locale?: string,
 ) {
 	const t = getEmailT(locale);
+	const displayName = name.trim();
 	const html = renderWelcomeEmail({
 		appName: config.appName,
-		name: name.trim() || "there",
+		name: displayName || "there",
 		loginUrl: `${config.frontendUrl}/login`,
 		locale,
 	});
 	return sendEmail(env, config, {
-		to,
+		to: displayName ? { email: to, name: displayName } : to,
 		subject: t.welcome.subject(config.appName),
 		html,
 	});
@@ -94,7 +133,7 @@ export async function sendWelcomeEmail(
 export async function sendVerifyEmailLink(
 	env: AppEnv,
 	config: AppConfig,
-	to: string,
+	to: EmailRecipient,
 	verifyUrl: string,
 	locale?: string,
 ) {
@@ -114,7 +153,7 @@ export async function sendVerifyEmailLink(
 export async function sendPasswordResetEmail(
 	env: AppEnv,
 	config: AppConfig,
-	to: string,
+	to: EmailRecipient,
 	resetUrl: string,
 	locale?: string,
 ) {
@@ -134,7 +173,7 @@ export async function sendPasswordResetEmail(
 export async function sendOtpEmail(
 	env: AppEnv,
 	config: AppConfig,
-	to: string,
+	to: EmailRecipient,
 	otp: string,
 	kind: string,
 	locale?: string,
@@ -152,7 +191,7 @@ export async function sendOtpEmail(
 export async function sendPaymentReceiptEmail(
 	env: AppEnv,
 	config: AppConfig,
-	to: string,
+	to: EmailRecipient,
 	amountCents: number,
 	currency: string,
 	planName?: string,
@@ -180,7 +219,7 @@ export async function sendPaymentReceiptEmail(
 export async function sendInvoiceNotificationEmail(
 	env: AppEnv,
 	config: AppConfig,
-	to: string,
+	to: EmailRecipient,
 	args: {
 		invoiceNumber: string;
 		amountCents: number;
@@ -217,7 +256,7 @@ export async function sendInvoiceNotificationEmail(
 export async function sendNfseIssuedEmail(
 	env: AppEnv,
 	config: AppConfig,
-	to: string,
+	to: EmailRecipient,
 	args: {
 		invoiceNumber: string;
 		nfseNumber?: string | null;
@@ -246,7 +285,7 @@ export async function sendNfseIssuedEmail(
 export async function sendLowBalanceEmail(
 	env: AppEnv,
 	config: AppConfig,
-	to: string,
+	to: EmailRecipient,
 	balance: number,
 	threshold: number,
 	locale?: string,
@@ -269,7 +308,7 @@ export async function sendLowBalanceEmail(
 export async function sendSubscriptionChangedEmail(
 	env: AppEnv,
 	config: AppConfig,
-	to: string,
+	to: EmailRecipient,
 	message: string,
 	locale?: string,
 ) {
@@ -283,6 +322,56 @@ export async function sendSubscriptionChangedEmail(
 	return sendEmail(env, config, {
 		to,
 		subject: t.subscriptionChanged.subject(config.appName),
+		html,
+	});
+}
+
+export async function sendPaymentFailedEmail(
+	env: AppEnv,
+	config: AppConfig,
+	to: EmailRecipient,
+	locale?: string,
+) {
+	const t = getEmailT(locale);
+	const html = renderPaymentFailedEmail({
+		appName: config.appName,
+		dashboardUrl: `${config.frontendUrl}/dashboard/billing`,
+		locale,
+	});
+	return sendEmail(env, config, {
+		to,
+		subject: t.paymentFailed.subject(config.appName),
+		html,
+	});
+}
+
+export async function sendRefundConfirmationEmail(
+	env: AppEnv,
+	config: AppConfig,
+	to: EmailRecipient,
+	args: {
+		amountCents: number;
+		currency: string;
+		kind: RefundEmailKind;
+		locale?: string;
+	},
+) {
+	const locale = args.locale;
+	const t = getEmailT(locale);
+	const amountLabel = new Intl.NumberFormat(locale ?? "en", {
+		style: "currency",
+		currency: args.currency.toUpperCase(),
+	}).format(args.amountCents / 100);
+	const html = renderRefundConfirmationEmail({
+		appName: config.appName,
+		amountLabel,
+		kind: args.kind,
+		dashboardUrl: `${config.frontendUrl}/dashboard/billing`,
+		locale,
+	});
+	return sendEmail(env, config, {
+		to,
+		subject: t.refundConfirmation.subject(config.appName),
 		html,
 	});
 }

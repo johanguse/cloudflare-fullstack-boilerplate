@@ -1,56 +1,108 @@
-name: Deploy Production
+name: Deploy to Production
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
-  group: deploy-production
+  group: production-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ENVIRONMENT: production
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  NODE_VERSION: "24"
+
+permissions:
+  contents: read
+  deployments: write
 
 jobs:
   deploy:
-    name: Deploy to Production
+    name: Deploy to Production (app.cfstack.fans)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: production
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: oven-sh/setup-bun@v2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Type check
-        run: bunx tsc -b
+      - name: Lint & format check
+        run: bun run check
 
-      - name: Build for production
+      - name: Run tests
+        run: |
+          bun run db:migrate:local
+          bun run db:seed:local
+          bun run test
+
+      - name: Build for Production
         run: bun run build:production
         env:
+          CLOUDFLARE_ENVIRONMENT: production
+          # Vite inlines VITE_* at build time; Worker runtime vars never reach the client bundle.
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
-          VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
-
-      - name: Upload Sentry source maps
-        if: env.SENTRY_AUTH_TOKEN != ''
-        run: bun run sentry:sourcemaps
-        env:
+          VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
+          # Optional: sentryVitePlugin uploads source maps automatically during vite build when set.
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
 
-      - name: Apply database migrations
-        run: bun db:migrate:production
+      - name: Verify build output
+        run: |
+          ls -la dist
+          ls -la dist/client
+          test -f dist/production/index.js
+          test -f dist/client/index.html
+
+      # Apply D1 schema migrations before deploying Worker code.
+      - name: Apply D1 migrations (production)
+        run: bun run db:migrate:production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy to Cloudflare Workers
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+          command: deploy --config ./wrangler.jsonc --minify
+          wranglerVersion: latest
+
+      - name: Deployment summary
+        run: |
+          echo "## Production Deployment Complete" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Branch:** ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Frontend:** https://app.cfstack.fans" >> "$GITHUB_STEP_SUMMARY"
+          echo "**API:** https://api.cfstack.fans" >> "$GITHUB_STEP_SUMMARY"

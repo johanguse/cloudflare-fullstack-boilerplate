@@ -1,47 +1,63 @@
 # Email setup (Cloudflare Email Service)
 
-Transactional mail uses the Workers [`send_email`](https://developers.cloudflare.com/email-routing/email-workers/send-email-workers/) binding (`EMAIL` in `wrangler.jsonc`). No third-party API key is required for basic sending once DNS and routing are configured.
+Transactional mail uses the Workers [`send_email`](https://developers.cloudflare.com/email-service/) binding (`EMAIL` in `wrangler.jsonc`). No third-party API key is required once Email Sending is enabled for your sending subdomain.
 
-## 1. Enable outbound sending for your domain
+## 1. Enable outbound sending for your subdomain
 
-From your project directory (replace with your production domain):
+Use a dedicated transactional subdomain (configured for this project as `notification.cfstack.fans`) so apex domain MX and reputation stay isolated:
 
 ```bash
-wrangler email sending enable yourdomain.com
+wrangler email sending enable notification.cfstack.fans
 ```
 
-Follow the prompts to verify domain ownership and enable the sending address you use in `FROM_EMAIL` (for example `no-reply@yourdomain.com`).
+Check current status and DNS records:
 
-## 2. DNS: SPF, DKIM, DMARC
+```bash
+wrangler email sending list
+wrangler email sending settings notification.cfstack.fans
+wrangler email sending dns get notification.cfstack.fans
+```
 
-- **SPF**: Cloudflare usually publishes/updates SPF when you enable Email Routing / sending for the zone. Confirm a TXT record at the apex (or delegated subdomain) that authorizes Cloudflare to send on behalf of your domain.
+## 2. DNS: MX, SPF, DKIM, DMARC
 
-- **DKIM**: After enabling sending, Cloudflare provides DKIM records in the dashboard (Email → Email Routing → [your domain] → DNS records). Add the CNAME/TXT records exactly as shown.
+When Email Sending is enabled on a Cloudflare-managed zone (`cfstack.fans`), Cloudflare automatically publishes the required records on the sending subdomain:
 
-- **DMARC** (recommended): Add a TXT record at `_dmarc.yourdomain.com`, for example:
+- **MX (bounce handling)**: `cf-bounce.notification.cfstack.fans` → `route1/2/3.mx.cloudflare.net.`
+- **SPF**: TXT on `cf-bounce.notification.cfstack.fans` (`v=spf1 include:_spf.mx.cloudflare.net ~all`)
+- **DKIM**: TXT on `cf-bounce._domainkey.notification.cfstack.fans`
+- **DMARC**: TXT on `_dmarc.notification.cfstack.fans` (`v=DMARC1; p=reject;`)
 
-  ```text
-  v=DMARC1; p=none; rua=mailto:dmarc@yourdomain.com
-  ```
+## 3. Worker binding & sender address
 
-  Start with `p=none` to collect reports, then move toward `quarantine` or `reject` once traffic looks good.
-
-Use [MXToolbox](https://mxtoolbox.com/) or Cloudflare’s DNS tools to validate SPF/DKIM/DMARC after propagation (often 15 minutes–48 hours).
-
-## 3. Worker binding
-
-`wrangler.jsonc` should include:
+`wrangler.jsonc` configures the `EMAIL` binding with `"remote": true` so local `wrangler dev` can optionally connect to the remote Email Sending service:
 
 ```jsonc
-"send_email": [{ "name": "EMAIL" }]
+"send_email": [
+  {
+    "name": "EMAIL",
+    "remote": true
+  }
+]
 ```
 
-Top-level `vars.FROM_EMAIL` must match an allowed sender identity for that domain (see `worker-configuration.d.ts` / `createAppConfig`).
+`vars.FROM_EMAIL` (`no-reply@notification.cfstack.fans`) must use the enabled sending subdomain (`notification.cfstack.fans`).
 
-Local dev (`env.local`) may omit `send_email`; the app logs skipped sends when `EMAIL` is missing.
+In local development (`ENVIRONMENT=development`), [src/server/services/email.ts](../src/server/services/email.ts) logs emails instead of sending them so you don't accidentally email real addresses.
 
-## 4. Secrets and staging
+## 4. Test delivery via Wrangler
 
-- Staging should use a real subdomain (for example `staging.yourdomain.com`) or a separate verified domain if you need real delivery in non-production.
+You can verify live delivery directly from the CLI:
 
-- Never commit API secrets; production secrets remain in `wrangler secret put` / Secret Store as documented in the main README.
+```bash
+wrangler email sending send \
+  --from no-reply@notification.cfstack.fans \
+  --from-name "CF Full Stack" \
+  --to you@example.com \
+  --subject "Test from cfstack.fans" \
+  --text "Cloudflare Email Sending is working."
+```
+
+## 5. Staging & production
+
+- Both production (`app.cfstack.fans` / `api.cfstack.fans`) and staging (`staging.cfstack.fans` / `api-staging.cfstack.fans`) send from `no-reply@notification.cfstack.fans` via the `EMAIL` binding.
+- Never commit API secrets; production/staging secrets remain in `wrangler secret put` / Secret Store as documented in [DEPLOYMENT.md](./DEPLOYMENT.md).

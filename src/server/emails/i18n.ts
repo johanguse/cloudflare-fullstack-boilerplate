@@ -97,6 +97,24 @@ const translations = {
 			threshold: (n: number) => `We notify when you cross ${n} credits.`,
 			cta: "Add credits",
 		},
+		paymentFailed: {
+			subject: (appName: string) => `Payment failed — ${appName}`,
+			title: "Your payment didn't go through",
+			body: "We could not process your latest subscription payment. Please update your payment method to avoid service interruption.",
+			cta: "Update payment method",
+		},
+		refundConfirmation: {
+			subject: (appName: string) => `Refund processed — ${appName}`,
+			title: "Your refund has been processed",
+			amount: "Refunded amount",
+			fullSubscription:
+				"Your subscription has been canceled and your plan is now Free. Funds typically appear back on your payment method within 5–10 business days.",
+			partialSubscription:
+				"A partial refund was issued. Your subscription and access remain active.",
+			creditPack:
+				"Your credit pack purchase has been refunded and the corresponding credits were reconciled from your balance.",
+			cta: "View billing",
+		},
 	},
 
 	"pt-BR": {
@@ -176,6 +194,24 @@ const translations = {
 				`Notificamos quando você fica abaixo de ${n} créditos.`,
 			cta: "Adicionar créditos",
 		},
+		paymentFailed: {
+			subject: (appName: string) => `Falha no pagamento — ${appName}`,
+			title: "Não conseguimos processar seu pagamento",
+			body: "O pagamento da sua assinatura falhou. Atualize seu método de pagamento para evitar a interrupção do serviço.",
+			cta: "Atualizar método de pagamento",
+		},
+		refundConfirmation: {
+			subject: (appName: string) => `Reembolso processado — ${appName}`,
+			title: "Seu reembolso foi processado",
+			amount: "Valor reembolsado",
+			fullSubscription:
+				"Sua assinatura foi cancelada e seu plano agora é Free. O estorno costuma aparecer em 5 a 10 dias úteis.",
+			partialSubscription:
+				"Um reembolso parcial foi processado. Sua assinatura e seu acesso permanecem ativos.",
+			creditPack:
+				"Seu pacote de créditos foi reembolsado e os créditos correspondentes foram ajustados no seu saldo.",
+			cta: "Ver cobrança",
+		},
 	},
 
 	es: {
@@ -253,6 +289,24 @@ const translations = {
 			currentValue: (n: number) => `${n} créditos`,
 			threshold: (n: number) => `Te notificamos cuando cruces ${n} créditos.`,
 			cta: "Agregar créditos",
+		},
+		paymentFailed: {
+			subject: (appName: string) => `Pago fallido — ${appName}`,
+			title: "Tu pago no pudo procesarse",
+			body: "No pudimos procesar el pago de tu suscripción. Actualiza tu método de pago para evitar interrupciones.",
+			cta: "Actualizar método de pago",
+		},
+		refundConfirmation: {
+			subject: (appName: string) => `Reembolso procesado — ${appName}`,
+			title: "Tu reembolso ha sido procesado",
+			amount: "Monto reembolsado",
+			fullSubscription:
+				"Tu suscripción fue cancelada y tu plan ahora es Free. El reembolso suele reflejarse en 5–10 días hábiles.",
+			partialSubscription:
+				"Se procesó un reembolso parcial. Tu suscripción y acceso siguen activos.",
+			creditPack:
+				"Tu paquete de créditos fue reembolsado y los créditos correspondientes se ajustaron en tu saldo.",
+			cta: "Ver facturación",
 		},
 	},
 } as const;

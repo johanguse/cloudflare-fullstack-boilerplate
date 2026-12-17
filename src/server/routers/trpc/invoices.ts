@@ -158,7 +158,7 @@ export const invoicesRouter = router({
 			await sendInvoiceNotificationEmail(
 				ctx.env,
 				config,
-				invoice.customerEmail,
+				{ email: invoice.customerEmail, name: invoice.customerName },
 				{
 					invoiceNumber: invoice.number,
 					amountCents: invoice.amountTotal,

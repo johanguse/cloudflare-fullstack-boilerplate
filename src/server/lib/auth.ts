@@ -73,7 +73,13 @@ export const createAuth = (
 				}
 				const locale = await getUserLocale(db, user.id);
 				const { sendPasswordResetEmail } = await import("../services/email");
-				await sendPasswordResetEmail(env, config, user.email, url, locale);
+				await sendPasswordResetEmail(
+					env,
+					config,
+					{ email: user.email, name: user.name },
+					url,
+					locale,
+				);
 			},
 		},
 		emailVerification: {
@@ -86,7 +92,13 @@ export const createAuth = (
 				}
 				const locale = await getUserLocale(db, user.id);
 				const { sendVerifyEmailLink } = await import("../services/email");
-				await sendVerifyEmailLink(env, config, user.email, url, locale);
+				await sendVerifyEmailLink(
+					env,
+					config,
+					{ email: user.email, name: user.name },
+					url,
+					locale,
+				);
 			},
 		},
 		socialProviders: {

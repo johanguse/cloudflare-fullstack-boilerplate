@@ -25,46 +25,46 @@ INSERT OR IGNORE INTO account (id, account_id, provider_id, user_id, password, c
 VALUES
   (
     'seed-acct-admin-0000-0000-000000000001',
-    'admin@example.com',
+    'seed-user-admin-0000-0000-000000000001',
     'credential',
     'seed-user-admin-0000-0000-000000000001',
-    '94fc589cf13dd6b1bbb53e2e6f9044f2:e373f4ed796503aed8a605c997cfe968dbf769b72adc316089980e5002a1b4953fb1b699b37ad9c82a81b6ff17b213d7e32f90bdfab9e4089a5eb0d80edbead0',
+    '57d00aba5eceff18df12d7fbab7d868f:1c4002faf71e56720db990efb38fdc8ea9d08b01fc0980c3c4d3e070bab68a3a30d7decb946d9ad5eb0a39d6326e5ae5abb2f3022e40909a623d9cca3f6d940c',
     strftime('%s', 'now'),
     strftime('%s', 'now')
   ),
   (
     'seed-acct-basic-0000-0000-000000000002',
-    'user@example.com',
+    'seed-user-basic-0000-0000-000000000002',
     'credential',
     'seed-user-basic-0000-0000-000000000002',
-    'ac190992d8ce6efef46b16e8be7e3f59:36490f79aed0efbea9fac25de632787877499f43fb236fed764cccf3cd68d5590fc675d6ff8076077a9410042c07af86c0e74c01149313ece6bdc1cc953c4859',
+    'a929285ebecb9a7c477c3ba5e7a0f1d5:a2d27cc0710c7323c9624b64a772eadb851618940b3d27a02897e2aa0510f10a8206cced70a3d11df8a169bac9655fb8a3b9001d32cd756a7255b52b4c960940',
     strftime('%s', 'now'),
     strftime('%s', 'now')
   ),
   (
     'seed-acct-pro-000-0000-0000-000000000003',
-    'pro@example.com',
+    'seed-user-pro-00-0000-0000-000000000003',
     'credential',
     'seed-user-pro-00-0000-0000-000000000003',
-    'ac190992d8ce6efef46b16e8be7e3f59:36490f79aed0efbea9fac25de632787877499f43fb236fed764cccf3cd68d5590fc675d6ff8076077a9410042c07af86c0e74c01149313ece6bdc1cc953c4859',
+    '0cf55ece59c99b90608c94b8d0e7ba7e:22e98c102cfe81ee8b38863eab49c86b0e838986ddf52374633ddacf1a0e5152cc6160d65872a4bd97970f9d0af61fa1aaeccb9db32b5a6b45b98e9e2c5ba70d',
     strftime('%s', 'now'),
     strftime('%s', 'now')
   ),
   (
     'seed-acct-biz-0-0000-0000-000000000004',
-    'business@example.com',
+    'seed-user-biz-0-0000-0000-000000000004',
     'credential',
     'seed-user-biz-0-0000-0000-000000000004',
-    'ac190992d8ce6efef46b16e8be7e3f59:36490f79aed0efbea9fac25de632787877499f43fb236fed764cccf3cd68d5590fc675d6ff8076077a9410042c07af86c0e74c01149313ece6bdc1cc953c4859',
+    'cb5d58f30a47d45847de035b30bc273f:9c0a2ce47413d087b8de912faa71384476df1cdcb3bce810c6811d66ffb66c31c81c2b8002f9d14c17163489d76fce9ea82f6912609b7a92c0c1e68b6a7b5046',
     strftime('%s', 'now'),
     strftime('%s', 'now')
   ),
   (
     'seed-acct-agc-0-0000-0000-000000000005',
-    'agency@example.com',
+    'seed-user-agc-0-0000-0000-000000000005',
     'credential',
     'seed-user-agc-0-0000-0000-000000000005',
-    'ac190992d8ce6efef46b16e8be7e3f59:36490f79aed0efbea9fac25de632787877499f43fb236fed764cccf3cd68d5590fc675d6ff8076077a9410042c07af86c0e74c01149313ece6bdc1cc953c4859',
+    'f873d53558e718e3d765d8a1a42448a5:7c113ca4e0908e84fe9b09c62e8b1a16e6009baaa8a913b5cb97f27d0b1c718c8146e8eba9882df91acc11912896ca0556f2a2cb37736bc37af602788c65c150',
     strftime('%s', 'now'),
     strftime('%s', 'now')
   );
@@ -118,3 +118,16 @@ VALUES
   ('seed-item-001a', 'seed-inv-001', 'Professional Plan — Monthly', 1, 12900, 12900, strftime('%s', 'now')),
   ('seed-item-002a', 'seed-inv-002', 'Starter Plan — Monthly',      1,  4990,  4990, strftime('%s', 'now')),
   ('seed-item-003a', 'seed-inv-003', 'Starter Plan — Monthly',      1,  9900,  9900, strftime('%s', 'now'));
+
+-- ─── Credit transactions ──────────────────────────────────────────────────────
+INSERT OR IGNORE INTO credit_transactions (id, user_id, amount, type, description, balance_after, created_at)
+VALUES
+  ('seed-tx-001', 'seed-user-admin-0000-0000-000000000001',  600, 'subscription_grant', 'Professional plan monthly credits', 600, strftime('%s', 'now', '-7 days')),
+  ('seed-tx-002', 'seed-user-basic-0000-0000-000000000002',   50, 'bonus',              'Welcome bonus credits',              50, strftime('%s', 'now', '-5 days')),
+  ('seed-tx-003', 'seed-user-pro-00-0000-0000-000000000003', 200, 'subscription_grant', 'Starter plan monthly credits',      200, strftime('%s', 'now', '-4 days'));
+
+-- ─── Referral codes ───────────────────────────────────────────────────────────
+INSERT OR IGNORE INTO referral_codes (id, user_id, code, created_at, updated_at)
+VALUES
+  ('seed-refcode-admin', 'seed-user-admin-0000-0000-000000000001', 'ADMINREF', strftime('%s', 'now'), strftime('%s', 'now')),
+  ('seed-refcode-basic', 'seed-user-basic-0000-0000-000000000002', 'USERREF1', strftime('%s', 'now'), strftime('%s', 'now'));

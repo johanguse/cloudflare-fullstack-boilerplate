@@ -31,7 +31,7 @@ import {
 	ReceiptText,
 	Zap,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -39,6 +39,7 @@ import { z } from "zod";
 const billingSearchSchema = z.object({
 	success: z.string().optional(),
 	canceled: z.string().optional(),
+	session_id: z.string().optional(),
 });
 
 export const Route = createFileRoute("/(protected)/dashboard/billing/")({
@@ -74,14 +75,41 @@ const txTypeColor: Record<string, string> = {
 
 function BillingPage() {
 	const { t } = useTranslation();
-	const { success, canceled } = useSearch({
+	const {
+		success,
+		canceled,
+		session_id: sessionId,
+	} = useSearch({
 		from: "/(protected)/dashboard/billing/",
 	});
+	const handledReturnRef = useRef(false);
 	const subQuery = trpc.billing.getSubscription.useQuery();
 	const historyQuery = trpc.billing.getHistory.useQuery({
 		limit: 5,
 		offset: 0,
 	});
+	const verifyCheckoutMutation = trpc.billing.verifyCheckoutSession.useMutation(
+		{
+			onSuccess: () => {
+				toast.success(
+					t(
+						"billing.activated",
+						"Subscription activated! Welcome to your plan.",
+					),
+				);
+				void subQuery.refetch();
+				void historyQuery.refetch();
+			},
+			onError: () => {
+				toast.error(
+					t(
+						"billing.verifyFailed",
+						"Payment completed, but we could not refresh your plan yet. Please reload shortly.",
+					),
+				);
+			},
+		},
+	);
 	const portalMutation = trpc.billing.getPortalUrl.useMutation({
 		onSuccess: ({ url }) => {
 			if (url) window.location.href = url;
@@ -94,12 +122,36 @@ function BillingPage() {
 	});
 
 	useEffect(() => {
-		if (success)
-			toast.success(
-				t("billing.activated", "Subscription activated! Welcome to your plan."),
-			);
-		if (canceled) toast.info(t("billing.canceled", "Checkout was canceled."));
-	}, [success, canceled, t]);
+		if (handledReturnRef.current) return;
+		if (!success && !canceled) return;
+		handledReturnRef.current = true;
+
+		if (success) {
+			if (sessionId) {
+				verifyCheckoutMutation.mutate({ sessionId });
+			} else {
+				toast.success(
+					t(
+						"billing.activated",
+						"Subscription activated! Welcome to your plan.",
+					),
+				);
+			}
+		} else if (canceled) {
+			toast.info(t("billing.canceled", "Checkout was canceled."));
+		}
+
+		// Strip checkout return params so page reloads do not repeat verification.
+		const url = new URL(window.location.href);
+		url.searchParams.delete("success");
+		url.searchParams.delete("canceled");
+		url.searchParams.delete("session_id");
+		window.history.replaceState(
+			{},
+			"",
+			`${url.pathname}${url.search}${url.hash}`,
+		);
+	}, [success, canceled, sessionId, t, verifyCheckoutMutation]);
 
 	const sub = subQuery.data;
 	const currentPlanIdx = PLANS.findIndex((p) => p.id === (sub?.plan ?? "free"));
