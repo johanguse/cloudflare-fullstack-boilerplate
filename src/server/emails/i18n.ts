@@ -36,6 +36,15 @@ const translations = {
 			cta: "Verify email",
 			footer: "If you did not create an account, you can ignore this message.",
 		},
+		changeEmail: {
+			subject: (appName: string) => `Confirm your email change — ${appName}`,
+			title: "Confirm your new email",
+			body: (newEmail: string) =>
+				`We received a request to change your account email to ${newEmail}. Confirm to continue; we'll then ask the new address to verify itself.`,
+			cta: "Confirm email change",
+			footer:
+				"If you didn't request this, ignore this email and consider changing your password.",
+		},
 		resetPassword: {
 			subject: (appName: string) => `Reset your password — ${appName}`,
 			title: "Reset your password",
@@ -131,6 +140,16 @@ const translations = {
 			body: "Confirme seu endereço de e-mail para terminar de configurar sua conta.",
 			cta: "Verificar e-mail",
 			footer: "Se você não criou uma conta, pode ignorar esta mensagem.",
+		},
+		changeEmail: {
+			subject: (appName: string) =>
+				`Confirme a alteração de e-mail — ${appName}`,
+			title: "Confirme seu novo e-mail",
+			body: (newEmail: string) =>
+				`Recebemos uma solicitação para alterar o e-mail da sua conta para ${newEmail}. Confirme para continuar; depois pediremos que o novo endereço seja verificado.`,
+			cta: "Confirmar alteração",
+			footer:
+				"Se você não fez essa solicitação, ignore este e-mail e considere alterar sua senha.",
 		},
 		resetPassword: {
 			subject: (appName: string) => `Redefinir sua senha — ${appName}`,
@@ -228,6 +247,15 @@ const translations = {
 			body: "Confirma tu dirección de correo electrónico para terminar de configurar tu cuenta.",
 			cta: "Verificar correo",
 			footer: "Si no creaste una cuenta, puedes ignorar este mensaje.",
+		},
+		changeEmail: {
+			subject: (appName: string) => `Confirma el cambio de correo — ${appName}`,
+			title: "Confirma tu nuevo correo",
+			body: (newEmail: string) =>
+				`Recibimos una solicitud para cambiar el correo de tu cuenta a ${newEmail}. Confírmalo para continuar; luego pediremos que la nueva dirección se verifique.`,
+			cta: "Confirmar cambio",
+			footer:
+				"Si no solicitaste esto, ignora este correo y considera cambiar tu contraseña.",
 		},
 		resetPassword: {
 			subject: (appName: string) => `Restablecer tu contraseña — ${appName}`,

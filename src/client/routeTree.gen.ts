@@ -34,6 +34,9 @@ import { Route as protectedDashboardBillingUpgradeRouteImport } from './routes/(
 import { Route as protectedDashboardInvoicesIndexRouteImport } from './routes/(protected)/dashboard/invoices/index'
 import { Route as protectedDashboardInvoicesIdRouteImport } from './routes/(protected)/dashboard/invoices/$id'
 import { Route as protectedDashboardSettingsIndexRouteImport } from './routes/(protected)/dashboard/settings/index'
+import { Route as protectedDashboardSettingsAppearanceRouteImport } from './routes/(protected)/dashboard/settings/appearance'
+import { Route as protectedDashboardSettingsNotificationsRouteImport } from './routes/(protected)/dashboard/settings/notifications'
+import { Route as protectedDashboardSettingsSecurityRouteImport } from './routes/(protected)/dashboard/settings/security'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -172,6 +175,24 @@ const protectedDashboardSettingsIndexRoute =
     path: '/',
     getParentRoute: () => protectedDashboardSettingsRoute,
   } as any)
+const protectedDashboardSettingsAppearanceRoute =
+  protectedDashboardSettingsAppearanceRouteImport.update({
+    id: '/appearance',
+    path: '/appearance',
+    getParentRoute: () => protectedDashboardSettingsRoute,
+  } as any)
+const protectedDashboardSettingsNotificationsRoute =
+  protectedDashboardSettingsNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => protectedDashboardSettingsRoute,
+  } as any)
+const protectedDashboardSettingsSecurityRoute =
+  protectedDashboardSettingsSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => protectedDashboardSettingsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -193,6 +214,9 @@ export interface FileRoutesByFullPath {
   '/dashboard/billing/history': typeof protectedDashboardBillingHistoryRoute
   '/dashboard/billing/upgrade': typeof protectedDashboardBillingUpgradeRoute
   '/dashboard/invoices/$id': typeof protectedDashboardInvoicesIdRoute
+  '/dashboard/settings/appearance': typeof protectedDashboardSettingsAppearanceRoute
+  '/dashboard/settings/notifications': typeof protectedDashboardSettingsNotificationsRoute
+  '/dashboard/settings/security': typeof protectedDashboardSettingsSecurityRoute
   '/dashboard/admin/': typeof protectedDashboardAdminIndexRoute
   '/dashboard/billing/': typeof protectedDashboardBillingIndexRoute
   '/dashboard/invoices/': typeof protectedDashboardInvoicesIndexRoute
@@ -213,6 +237,9 @@ export interface FileRoutesByTo {
   '/dashboard/billing/history': typeof protectedDashboardBillingHistoryRoute
   '/dashboard/billing/upgrade': typeof protectedDashboardBillingUpgradeRoute
   '/dashboard/invoices/$id': typeof protectedDashboardInvoicesIdRoute
+  '/dashboard/settings/appearance': typeof protectedDashboardSettingsAppearanceRoute
+  '/dashboard/settings/notifications': typeof protectedDashboardSettingsNotificationsRoute
+  '/dashboard/settings/security': typeof protectedDashboardSettingsSecurityRoute
   '/dashboard/admin': typeof protectedDashboardAdminIndexRoute
   '/dashboard/billing': typeof protectedDashboardBillingIndexRoute
   '/dashboard/invoices': typeof protectedDashboardInvoicesIndexRoute
@@ -241,6 +268,9 @@ export interface FileRoutesById {
   '/(protected)/dashboard/billing/history': typeof protectedDashboardBillingHistoryRoute
   '/(protected)/dashboard/billing/upgrade': typeof protectedDashboardBillingUpgradeRoute
   '/(protected)/dashboard/invoices/$id': typeof protectedDashboardInvoicesIdRoute
+  '/(protected)/dashboard/settings/appearance': typeof protectedDashboardSettingsAppearanceRoute
+  '/(protected)/dashboard/settings/notifications': typeof protectedDashboardSettingsNotificationsRoute
+  '/(protected)/dashboard/settings/security': typeof protectedDashboardSettingsSecurityRoute
   '/(protected)/dashboard/admin/': typeof protectedDashboardAdminIndexRoute
   '/(protected)/dashboard/billing/': typeof protectedDashboardBillingIndexRoute
   '/(protected)/dashboard/invoices/': typeof protectedDashboardInvoicesIndexRoute
@@ -268,6 +298,9 @@ export interface FileRouteTypes {
     | '/dashboard/billing/history'
     | '/dashboard/billing/upgrade'
     | '/dashboard/invoices/$id'
+    | '/dashboard/settings/appearance'
+    | '/dashboard/settings/notifications'
+    | '/dashboard/settings/security'
     | '/dashboard/admin/'
     | '/dashboard/billing/'
     | '/dashboard/invoices/'
@@ -288,6 +321,9 @@ export interface FileRouteTypes {
     | '/dashboard/billing/history'
     | '/dashboard/billing/upgrade'
     | '/dashboard/invoices/$id'
+    | '/dashboard/settings/appearance'
+    | '/dashboard/settings/notifications'
+    | '/dashboard/settings/security'
     | '/dashboard/admin'
     | '/dashboard/billing'
     | '/dashboard/invoices'
@@ -315,6 +351,9 @@ export interface FileRouteTypes {
     | '/(protected)/dashboard/billing/history'
     | '/(protected)/dashboard/billing/upgrade'
     | '/(protected)/dashboard/invoices/$id'
+    | '/(protected)/dashboard/settings/appearance'
+    | '/(protected)/dashboard/settings/notifications'
+    | '/(protected)/dashboard/settings/security'
     | '/(protected)/dashboard/admin/'
     | '/(protected)/dashboard/billing/'
     | '/(protected)/dashboard/invoices/'
@@ -504,6 +543,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof protectedDashboardSettingsIndexRouteImport
       parentRoute: typeof protectedDashboardSettingsRoute
     }
+    '/(protected)/dashboard/settings/appearance': {
+      id: '/(protected)/dashboard/settings/appearance'
+      path: '/appearance'
+      fullPath: '/dashboard/settings/appearance'
+      preLoaderRoute: typeof protectedDashboardSettingsAppearanceRouteImport
+      parentRoute: typeof protectedDashboardSettingsRoute
+    }
+    '/(protected)/dashboard/settings/notifications': {
+      id: '/(protected)/dashboard/settings/notifications'
+      path: '/notifications'
+      fullPath: '/dashboard/settings/notifications'
+      preLoaderRoute: typeof protectedDashboardSettingsNotificationsRouteImport
+      parentRoute: typeof protectedDashboardSettingsRoute
+    }
+    '/(protected)/dashboard/settings/security': {
+      id: '/(protected)/dashboard/settings/security'
+      path: '/security'
+      fullPath: '/dashboard/settings/security'
+      preLoaderRoute: typeof protectedDashboardSettingsSecurityRouteImport
+      parentRoute: typeof protectedDashboardSettingsRoute
+    }
   }
 }
 
@@ -582,11 +642,20 @@ const protectedDashboardInvoicesRouteWithChildren =
   )
 
 interface protectedDashboardSettingsRouteChildren {
+  protectedDashboardSettingsAppearanceRoute: typeof protectedDashboardSettingsAppearanceRoute
+  protectedDashboardSettingsNotificationsRoute: typeof protectedDashboardSettingsNotificationsRoute
+  protectedDashboardSettingsSecurityRoute: typeof protectedDashboardSettingsSecurityRoute
   protectedDashboardSettingsIndexRoute: typeof protectedDashboardSettingsIndexRoute
 }
 
 const protectedDashboardSettingsRouteChildren: protectedDashboardSettingsRouteChildren =
   {
+    protectedDashboardSettingsAppearanceRoute:
+      protectedDashboardSettingsAppearanceRoute,
+    protectedDashboardSettingsNotificationsRoute:
+      protectedDashboardSettingsNotificationsRoute,
+    protectedDashboardSettingsSecurityRoute:
+      protectedDashboardSettingsSecurityRoute,
     protectedDashboardSettingsIndexRoute: protectedDashboardSettingsIndexRoute,
   }
 

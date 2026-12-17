@@ -16,6 +16,7 @@ import { getUserLocale, getUserLocaleByEmail } from "../services/user-locale";
 import {
 	AUTH_CAPTCHA_ENDPOINTS,
 	AUTH_EMAIL_ENDPOINTS,
+	AUTH_SIGNED_IN_EMAIL_ENDPOINTS,
 	createAuthRateLimiter,
 	requireAuthSecret,
 } from "./auth-security";
@@ -88,6 +89,34 @@ export const createAuth = (
 				);
 			},
 		},
+		user: {
+			// Changing email: the current address confirms first (so a stolen
+			// session can't silently take over the account), then the new
+			// address verifies itself via sendVerificationEmail below.
+			changeEmail: {
+				enabled: true,
+				async sendChangeEmailConfirmation({ user, newEmail, url }) {
+					if (config.isDevelopment) {
+						console.log(
+							`[DEV] Email change confirmation for ${user.email} -> ${newEmail}: ${url}`,
+						);
+						return;
+					}
+					const locale = await getUserLocale(db, user.id);
+					const { sendEmailChangeConfirmation } = await import(
+						"../services/email"
+					);
+					await sendEmailChangeConfirmation(
+						env,
+						config,
+						{ email: user.email, name: user.name },
+						newEmail,
+						url,
+						locale,
+					);
+				},
+			},
+		},
 		emailVerification: {
 			// The emailed link signs the user in, so it lands on the dashboard.
 			autoSignInAfterVerification: true,
@@ -124,7 +153,15 @@ export const createAuth = (
 		verification: { storeInDatabase: true },
 		hooks: {
 			before: createAuthMiddleware(async (ctx) => {
-				if (!ctx.path || !AUTH_EMAIL_ENDPOINTS.includes(ctx.path)) return;
+				if (
+					!ctx.path ||
+					!(
+						AUTH_EMAIL_ENDPOINTS.includes(ctx.path) ||
+						AUTH_SIGNED_IN_EMAIL_ENDPOINTS.includes(ctx.path)
+					)
+				) {
+					return;
+				}
 				const email = ctx.body?.newEmail ?? ctx.body?.email;
 				if (typeof email !== "string") return;
 				const result = await rateLimiter.consume(

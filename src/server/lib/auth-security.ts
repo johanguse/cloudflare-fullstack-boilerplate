@@ -24,6 +24,10 @@ export const AUTH_EMAIL_ENDPOINTS = [
 	"/email-otp/request-email-change",
 ];
 
+// Authenticated email senders: share the recipient budget, but no captcha
+// (the user is already signed in).
+export const AUTH_SIGNED_IN_EMAIL_ENDPOINTS = ["/change-email"];
+
 export const AUTH_CAPTCHA_ENDPOINTS = [
 	"/sign-in/email",
 	"/reset-password",

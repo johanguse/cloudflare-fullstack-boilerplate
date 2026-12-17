@@ -1,3 +1,4 @@
+import { renderChangeEmailConfirmation } from "../emails/change-email";
 import { getEmailT } from "../emails/i18n";
 import { renderInvoiceEmail } from "../emails/invoice";
 import { renderLowBalanceAlertEmail } from "../emails/low-balance-alert";
@@ -146,6 +147,29 @@ export async function sendVerifyEmailLink(
 	return sendEmail(env, config, {
 		to,
 		subject: t.verifyEmail.subject(config.appName),
+		html,
+	});
+}
+
+/** Sent to the *current* address before an email change goes ahead. */
+export async function sendEmailChangeConfirmation(
+	env: AppEnv,
+	config: AppConfig,
+	to: EmailRecipient,
+	newEmail: string,
+	confirmUrl: string,
+	locale?: string,
+) {
+	const t = getEmailT(locale);
+	const html = renderChangeEmailConfirmation({
+		appName: config.appName,
+		newEmail,
+		confirmUrl,
+		locale,
+	});
+	return sendEmail(env, config, {
+		to,
+		subject: t.changeEmail.subject(config.appName),
 		html,
 	});
 }
