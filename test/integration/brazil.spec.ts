@@ -60,7 +60,10 @@ describe("lookupCEP", () => {
 	});
 
 	it("returns null for unknown or malformed CEPs", async () => {
-		vi.stubGlobal("fetch", vi.fn(async () => Response.json({ erro: "true" })));
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Response.json({ erro: "true" })),
+		);
 		expect(await lookupCEP("99999999")).toBeNull();
 		expect(await lookupCEP("123")).toBeNull();
 	});

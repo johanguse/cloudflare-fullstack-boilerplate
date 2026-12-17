@@ -1,9 +1,20 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
+import type { BillingLimit } from "../../shared/billing-limits";
 import * as authSchema from "../db/schema/auth";
 import type { tRPCContext } from "./types";
 
-export const t = initTRPC.context<tRPCContext>().create();
+export const t = initTRPC.context<tRPCContext>().create({
+	// Billing refusals carry a structured reason (see lib/usage-limits.ts) so
+	// the client can offer "upgrade" or "buy credits".
+	errorFormatter({ shape, error }) {
+		const limit = (error.cause as { limit?: BillingLimit } | undefined)?.limit;
+		return {
+			...shape,
+			data: { ...shape.data, billing: limit ?? null },
+		};
+	},
+});
 
 export const router = t.router;
 export const publicProcedure = t.procedure;

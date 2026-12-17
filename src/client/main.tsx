@@ -1,7 +1,10 @@
 import { GeneralError } from "@client/components/errors/GeneralError";
 import { NotFoundError } from "@client/components/errors/NotFoundError";
 import { captureMarketingParams } from "@client/lib/billing/marketing-params";
-import { setUnauthorizedHandler } from "@client/lib/trpc-client";
+import {
+	setNavigationHandler,
+	setUnauthorizedHandler,
+} from "@client/lib/trpc-client";
 import * as Sentry from "@sentry/react";
 import { getSentryDataCollection } from "@shared/sentry";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
@@ -75,6 +78,8 @@ setUnauthorizedHandler(() => {
 		search: { redirect: `${pathname}${searchStr}` },
 	});
 });
+
+setNavigationHandler((path) => void router.navigate({ href: path }));
 
 declare module "@tanstack/react-router" {
 	interface Register {
