@@ -28,6 +28,7 @@ import {
 	TableRow,
 } from "@client/components/ui/table";
 import { trpc } from "@client/lib/trpc-client";
+import { detectTaxId, formatTaxId, onlyDigits } from "@shared/brazil";
 import { keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download, FileText, Plus, Receipt } from "lucide-react";
@@ -112,8 +113,23 @@ function CreateInvoiceDialog({
 		onError: (e) => toast.error(e.message),
 	});
 
+	// Only flag once the user has typed a full-length id.
+	const documentDigits = onlyDigits(customerDocument).length;
+	const documentInvalid =
+		(documentDigits === 11 || documentDigits >= 14) &&
+		detectTaxId(customerDocument) === null;
+
 	function handleSubmit(e: React.FormEvent) {
 		e.preventDefault();
+		if (customerDocument && detectTaxId(customerDocument) === null) {
+			toast.error(
+				t(
+					"invoices.create.documentInvalid",
+					"Enter a valid CPF (11 digits) or CNPJ (14 digits).",
+				),
+			);
+			return;
+		}
 		const validItems = items.filter(
 			(i) => i.description.trim() && Number(i.unitAmount) > 0,
 		);
@@ -199,14 +215,35 @@ function CreateInvoiceDialog({
 							/>
 						</div>
 						<div className="space-y-1.5">
-							<Label>
+							<Label htmlFor="invoice-customer-document">
 								{t("invoices.create.document", "Document (CNPJ/CPF)")}
 							</Label>
 							<Input
+								id="invoice-customer-document"
+								inputMode="numeric"
 								value={customerDocument}
-								onChange={(e) => setCustomerDocument(e.target.value)}
+								onChange={(e) =>
+									setCustomerDocument(formatTaxId(e.target.value))
+								}
 								placeholder="12.345.678/0001-99"
+								aria-invalid={documentInvalid ? true : undefined}
+								aria-describedby={
+									documentInvalid
+										? "invoice-customer-document-error"
+										: undefined
+								}
 							/>
+							{documentInvalid && (
+								<p
+									id="invoice-customer-document-error"
+									className="text-xs text-destructive"
+								>
+									{t(
+										"invoices.create.documentInvalid",
+										"Enter a valid CPF (11 digits) or CNPJ (14 digits).",
+									)}
+								</p>
+							)}
 						</div>
 						<div className="space-y-1.5">
 							<Label>{t("invoices.create.dueDate", "Due date")}</Label>

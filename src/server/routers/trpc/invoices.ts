@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
+import { detectTaxId, onlyDigits } from "../../../shared/brazil";
 import * as invoiceSchema from "../../db/schema/invoices";
 import { createAppConfig } from "../../lib/config";
 import { protectedProcedure, router } from "../../lib/trpc";
@@ -179,7 +180,15 @@ export const invoicesRouter = router({
 			z.object({
 				customerName: z.string().min(1),
 				customerEmail: z.string().email(),
-				customerDocument: z.string().optional(),
+				// CPF or CNPJ; stored as digits only.
+				customerDocument: z
+					.string()
+					.trim()
+					.optional()
+					.refine((v) => !v || detectTaxId(v) !== null, {
+						message: "Invalid CPF/CNPJ",
+					})
+					.transform((v) => (v ? onlyDigits(v) : undefined)),
 				description: z.string().optional(),
 				currency: z.string().length(3).default("BRL"),
 				dueDate: z.string().optional(),

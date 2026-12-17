@@ -97,6 +97,8 @@ function contentSecurityPolicy(isDevelopment: boolean) {
 			"https://*.ingest.sentry.io",
 			"https://*.sentry.io",
 			"https://challenges.cloudflare.com",
+			// CEP (postal code) lookups for Brazilian addresses.
+			"https://viacep.com.br",
 			...(isDevelopment ? ["ws:", "wss:"] : []),
 		],
 		frameSrc: ["https://challenges.cloudflare.com"],
