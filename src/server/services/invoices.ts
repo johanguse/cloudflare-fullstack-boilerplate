@@ -96,41 +96,46 @@ export async function createInvoiceFromStripe(
 	const id = nanoid();
 
 	await withInvoiceNumberRetry(
-		(number) =>
-			db.transaction(async (tx) => {
-				await tx.insert(invoiceSchema.invoices).values({
-					id,
-					userId: input.userId,
-					number,
-					stripeInvoiceId: input.stripeInvoiceId,
-					status: input.paidAt ? "paid" : "issued",
-					currency: input.currency.toUpperCase(),
-					amountSubtotal: input.amountSubtotal,
-					amountTax: input.amountTax,
-					amountTotal: input.amountTotal,
-					description: input.description,
-					customerName: input.customerName,
-					customerEmail: input.customerEmail,
-					foreignCurrencyCode: input.foreignCurrencyCode ?? null,
-					foreignCurrencyAmount: input.foreignCurrencyAmount ?? null,
-					customerCountryIso2: input.customerCountryIso2 ?? null,
-					issuedAt: now,
-					paidAt: input.paidAt,
-				});
+		async (number) => {
+			// D1 has no interactive transactions; a batch is atomic instead.
+			const insertInvoice = db.insert(invoiceSchema.invoices).values({
+				id,
+				userId: input.userId,
+				number,
+				stripeInvoiceId: input.stripeInvoiceId,
+				status: input.paidAt ? "paid" : "issued",
+				currency: input.currency.toUpperCase(),
+				amountSubtotal: input.amountSubtotal,
+				amountTax: input.amountTax,
+				amountTotal: input.amountTotal,
+				description: input.description,
+				customerName: input.customerName,
+				customerEmail: input.customerEmail,
+				foreignCurrencyCode: input.foreignCurrencyCode ?? null,
+				foreignCurrencyAmount: input.foreignCurrencyAmount ?? null,
+				customerCountryIso2: input.customerCountryIso2 ?? null,
+				issuedAt: now,
+				paidAt: input.paidAt,
+			});
 
-				if (input.lines.length > 0) {
-					await tx.insert(invoiceSchema.invoiceItems).values(
-						input.lines.map((line) => ({
-							id: nanoid(),
-							invoiceId: id,
-							description: line.description,
-							quantity: line.quantity,
-							unitAmount: line.unitAmount,
-							total: line.total,
-						})),
-					);
-				}
-			}),
+			if (input.lines.length === 0) {
+				await insertInvoice;
+				return;
+			}
+			await db.batch([
+				insertInvoice,
+				db.insert(invoiceSchema.invoiceItems).values(
+					input.lines.map((line) => ({
+						id: nanoid(),
+						invoiceId: id,
+						description: line.description,
+						quantity: line.quantity,
+						unitAmount: line.unitAmount,
+						total: line.total,
+					})),
+				),
+			]);
+		},
 		() => generateInvoiceNumber(db),
 	);
 
@@ -175,9 +180,10 @@ export async function createManualInvoice(
 	);
 
 	await withInvoiceNumberRetry(
-		(number) =>
-			db.transaction(async (tx) => {
-				await tx.insert(invoiceSchema.invoices).values({
+		async (number) => {
+			// D1 has no interactive transactions; a batch is atomic instead.
+			await db.batch([
+				db.insert(invoiceSchema.invoices).values({
 					id,
 					userId: input.userId,
 					number,
@@ -191,9 +197,8 @@ export async function createManualInvoice(
 					customerEmail: input.customerEmail,
 					customerDocument: input.customerDocument,
 					dueDate: input.dueDate,
-				});
-
-				await tx.insert(invoiceSchema.invoiceItems).values(
+				}),
+				db.insert(invoiceSchema.invoiceItems).values(
 					input.items.map((item) => ({
 						id: nanoid(),
 						invoiceId: id,
@@ -202,8 +207,9 @@ export async function createManualInvoice(
 						unitAmount: item.unitAmount,
 						total: item.quantity * item.unitAmount,
 					})),
-				);
-			}),
+				),
+			]);
+		},
 		() => generateInvoiceNumber(db),
 	);
 

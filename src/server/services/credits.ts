@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { DBInstance } from "../db";
 import * as userSchema from "../db/schema/auth";
@@ -32,6 +32,79 @@ export async function hasEnoughCredits(
 	return balance >= required;
 }
 
+// D1 rejects interactive transactions (`BEGIN`), so every balance change is a
+// single `db.batch()`: D1 runs a batch as one implicit transaction and rolls the
+// whole batch back if any statement fails (e.g. a duplicate idempotency key).
+
+function nowSeconds(): number {
+	return Math.floor(Date.now() / 1000);
+}
+
+function isIdempotencyConflict(error: unknown): boolean {
+	const text = `${error instanceof Error ? error.message : ""} ${
+		error instanceof Error && error.cause instanceof Error
+			? error.cause.message
+			: ""
+	}`;
+	return text.includes("UNIQUE") && text.includes("idempotency_key");
+}
+
+async function findByIdempotencyKey(db: DBInstance, idempotencyKey: string) {
+	return db
+		.select({
+			amount: schema.creditTransactions.amount,
+			balanceAfter: schema.creditTransactions.balanceAfter,
+		})
+		.from(schema.creditTransactions)
+		.where(eq(schema.creditTransactions.idempotencyKey, idempotencyKey))
+		.get();
+}
+
+/**
+ * `INSERT INTO credit_transactions … SELECT … FROM subscriptions WHERE user_id = ?`
+ * so the ledger row reads the balance inside the same batch statement. Inserts
+ * nothing when the user has no subscription row (or `extraWhere` fails).
+ */
+function insertLedgerFromBalance(
+	db: DBInstance,
+	row: {
+		id: string;
+		userId: string;
+		amount: SQL;
+		type: schema.NewCreditTransaction["type"];
+		description: string;
+		stripePaymentIntentId: string | null;
+		idempotencyKey: string | null;
+		balanceAfter: SQL;
+	},
+	extraWhere?: SQL,
+) {
+	return db
+		.insert(schema.creditTransactions)
+		.select(
+			db
+				.select({
+					id: sql`${row.id}`.as("id"),
+					userId: schema.subscriptions.userId,
+					amount: row.amount.as("amount"),
+					type: sql`${row.type}`.as("type"),
+					description: sql`${row.description}`.as("description"),
+					stripePaymentIntentId: sql`${row.stripePaymentIntentId}`.as(
+						"stripe_payment_intent_id",
+					),
+					idempotencyKey: sql`${row.idempotencyKey}`.as("idempotency_key"),
+					balanceAfter: row.balanceAfter.as("balance_after"),
+					createdAt: sql`${nowSeconds()}`.as("created_at"),
+				})
+				.from(schema.subscriptions)
+				.where(and(eq(schema.subscriptions.userId, row.userId), extraWhere)),
+		)
+		.returning({
+			amount: schema.creditTransactions.amount,
+			balanceAfter: schema.creditTransactions.balanceAfter,
+		});
+}
+
 export async function addCredits(
 	db: DBInstance,
 	userId: string,
@@ -41,61 +114,59 @@ export async function addCredits(
 	stripePaymentIntentId?: string,
 	idempotencyKey?: string,
 ): Promise<{ applied: boolean; balanceAfter: number }> {
-	return db.transaction(async (tx) => {
-		if (idempotencyKey) {
-			const existing = await tx
-				.select({ balanceAfter: schema.creditTransactions.balanceAfter })
-				.from(schema.creditTransactions)
-				.where(eq(schema.creditTransactions.idempotencyKey, idempotencyKey))
-				.get();
+	if (idempotencyKey) {
+		const existing = await findByIdempotencyKey(db, idempotencyKey);
+		if (existing)
+			return { applied: false, balanceAfter: existing.balanceAfter };
+	}
+
+	const now = new Date();
+	const txId = nanoid();
+
+	try {
+		const [, inserted] = await db.batch([
+			db
+				.insert(schema.subscriptions)
+				.values({
+					id: nanoid(),
+					userId,
+					stripeCustomerId: "",
+					creditBalance: amount,
+					createdAt: now,
+					updatedAt: now,
+				})
+				.onConflictDoUpdate({
+					target: schema.subscriptions.userId,
+					set: {
+						creditBalance: sql`credit_balance + ${amount}`,
+						updatedAt: now,
+					},
+				}),
+			insertLedgerFromBalance(db, {
+				id: txId,
+				userId,
+				amount: sql`${amount}`,
+				type,
+				description,
+				stripePaymentIntentId: stripePaymentIntentId ?? null,
+				idempotencyKey: idempotencyKey ?? null,
+				balanceAfter: sql`${schema.subscriptions.creditBalance}`,
+			}),
+		]);
+		return {
+			applied: true,
+			balanceAfter: inserted[0]?.balanceAfter ?? amount,
+		};
+	} catch (error) {
+		// A concurrent grant with the same key won the race; the batch rolled back.
+		if (idempotencyKey && isIdempotencyConflict(error)) {
+			const existing = await findByIdempotencyKey(db, idempotencyKey);
 			if (existing) {
 				return { applied: false, balanceAfter: existing.balanceAfter };
 			}
 		}
-
-		const sub = await tx
-			.select({ creditBalance: schema.subscriptions.creditBalance })
-			.from(schema.subscriptions)
-			.where(eq(schema.subscriptions.userId, userId))
-			.get();
-
-		let balanceAfter: number;
-		if (!sub) {
-			const newSub: schema.NewSubscription = {
-				id: nanoid(),
-				userId,
-				stripeCustomerId: "",
-				creditBalance: amount,
-			};
-			await tx.insert(schema.subscriptions).values(newSub);
-			// Inserting `creditBalance: amount` sets the authoritative balance to `amount`
-			// (not `sub.creditBalance + amount`, which previously doubled it).
-			balanceAfter = amount;
-		} else {
-			const updated = await tx
-				.update(schema.subscriptions)
-				.set({
-					creditBalance: sql`credit_balance + ${amount}`,
-					updatedAt: new Date(),
-				})
-				.where(eq(schema.subscriptions.userId, userId))
-				.returning({ creditBalance: schema.subscriptions.creditBalance });
-			balanceAfter = updated[0]?.creditBalance ?? sub.creditBalance + amount;
-		}
-
-		await tx.insert(schema.creditTransactions).values({
-			id: nanoid(),
-			userId,
-			amount,
-			type,
-			description,
-			stripePaymentIntentId: stripePaymentIntentId ?? null,
-			idempotencyKey: idempotencyKey ?? null,
-			balanceAfter,
-		});
-
-		return { applied: true, balanceAfter };
-	});
+		throw error;
+	}
 }
 
 /**
@@ -112,18 +183,50 @@ export async function clawbackCredits(
 		idempotencyKey?: string;
 	} = {},
 ): Promise<{ applied: boolean; removed: number; balanceAfter: number }> {
-	return db.transaction(async (tx) => {
-		if (opts.idempotencyKey) {
-			const existing = await tx
-				.select({
-					amount: schema.creditTransactions.amount,
-					balanceAfter: schema.creditTransactions.balanceAfter,
+	if (opts.idempotencyKey) {
+		const existing = await findByIdempotencyKey(db, opts.idempotencyKey);
+		if (existing) {
+			return {
+				applied: false,
+				removed: Math.abs(existing.amount),
+				balanceAfter: existing.balanceAfter,
+			};
+		}
+	}
+
+	const requested = Math.max(0, amount);
+	try {
+		// The ledger row is computed from the pre-update balance, then the update
+		// applies the same clamped amount; both run atomically in one batch.
+		const [inserted] = await db.batch([
+			insertLedgerFromBalance(db, {
+				id: nanoid(),
+				userId,
+				amount: sql`-MIN(${schema.subscriptions.creditBalance}, ${requested})`,
+				type: "refund",
+				description,
+				stripePaymentIntentId: opts.stripePaymentIntentId ?? null,
+				idempotencyKey: opts.idempotencyKey ?? null,
+				balanceAfter: sql`MAX(0, ${schema.subscriptions.creditBalance} - ${requested})`,
+			}),
+			db
+				.update(schema.subscriptions)
+				.set({
+					creditBalance: sql`MAX(0, credit_balance - ${requested})`,
+					updatedAt: new Date(),
 				})
-				.from(schema.creditTransactions)
-				.where(
-					eq(schema.creditTransactions.idempotencyKey, opts.idempotencyKey),
-				)
-				.get();
+				.where(eq(schema.subscriptions.userId, userId)),
+		]);
+		const row = inserted[0];
+		if (!row) return { applied: false, removed: 0, balanceAfter: 0 };
+		return {
+			applied: true,
+			removed: Math.abs(row.amount),
+			balanceAfter: row.balanceAfter,
+		};
+	} catch (error) {
+		if (opts.idempotencyKey && isIdempotencyConflict(error)) {
+			const existing = await findByIdempotencyKey(db, opts.idempotencyKey);
 			if (existing) {
 				return {
 					applied: false,
@@ -132,42 +235,8 @@ export async function clawbackCredits(
 				};
 			}
 		}
-
-		const sub = await tx
-			.select({ creditBalance: schema.subscriptions.creditBalance })
-			.from(schema.subscriptions)
-			.where(eq(schema.subscriptions.userId, userId))
-			.get();
-
-		if (!sub) {
-			return { applied: false, removed: 0, balanceAfter: 0 };
-		}
-
-		const removed = Math.min(sub.creditBalance, Math.max(0, amount));
-		const updated = await tx
-			.update(schema.subscriptions)
-			.set({
-				creditBalance: sql`MAX(0, credit_balance - ${removed})`,
-				updatedAt: new Date(),
-			})
-			.where(eq(schema.subscriptions.userId, userId))
-			.returning({ creditBalance: schema.subscriptions.creditBalance });
-		const balanceAfter =
-			updated[0]?.creditBalance ?? Math.max(0, sub.creditBalance - removed);
-
-		await tx.insert(schema.creditTransactions).values({
-			id: nanoid(),
-			userId,
-			amount: -removed,
-			type: "refund",
-			description,
-			stripePaymentIntentId: opts.stripePaymentIntentId ?? null,
-			idempotencyKey: opts.idempotencyKey ?? null,
-			balanceAfter,
-		});
-
-		return { applied: true, removed, balanceAfter };
-	});
+		throw error;
+	}
 }
 
 export async function deductCredits(
@@ -177,14 +246,28 @@ export async function deductCredits(
 	description: string,
 	notify?: { env: AppEnv; config: AppConfig },
 ): Promise<{ success: boolean; balanceAfter: number }> {
-	// Debit atomically with a guarded UPDATE so concurrent deductions cannot
-	// both read the same balance and overwrite each other (lost update). The
-	// `credit_balance >= amount` predicate ensures we never go negative, and the
-	// RETURNING clause gives us the authoritative post-debit balance.
 	const balanceBefore = await getBalance(db, userId);
 
-	const { newBalance, applied } = await db.transaction(async (tx) => {
-		const updated = await tx
+	// The ledger insert and the debit share the same `credit_balance >= amount`
+	// guard, and the update is additionally tied to the ledger row existing, so
+	// the pair is all-or-nothing inside the batch.
+	const txId = nanoid();
+	const [inserted] = await db.batch([
+		insertLedgerFromBalance(
+			db,
+			{
+				id: txId,
+				userId,
+				amount: sql`${-amount}`,
+				type: "usage",
+				description,
+				stripePaymentIntentId: null,
+				idempotencyKey: null,
+				balanceAfter: sql`${schema.subscriptions.creditBalance} - ${amount}`,
+			},
+			gte(schema.subscriptions.creditBalance, amount),
+		),
+		db
 			.update(schema.subscriptions)
 			.set({
 				creditBalance: sql`credit_balance - ${amount}`,
@@ -194,27 +277,12 @@ export async function deductCredits(
 				and(
 					eq(schema.subscriptions.userId, userId),
 					gte(schema.subscriptions.creditBalance, amount),
+					sql`EXISTS (SELECT 1 FROM credit_transactions WHERE id = ${txId})`,
 				),
-			)
-			.returning({ creditBalance: schema.subscriptions.creditBalance });
-
-		const row = updated[0];
-		if (!row) {
-			// Not enough credits (or no subscription row) — nothing was debited.
-			return { newBalance: balanceBefore, applied: false };
-		}
-
-		await tx.insert(schema.creditTransactions).values({
-			id: nanoid(),
-			userId,
-			amount: -amount,
-			type: "usage",
-			description,
-			balanceAfter: row.creditBalance,
-		});
-
-		return { newBalance: row.creditBalance, applied: true };
-	});
+			),
+	]);
+	const applied = inserted.length > 0;
+	const newBalance = inserted[0]?.balanceAfter ?? balanceBefore;
 
 	if (!applied) {
 		return { success: false, balanceAfter: balanceBefore };
@@ -223,7 +291,7 @@ export async function deductCredits(
 	if (notify) {
 		if (
 			newBalance <= LOW_CREDIT_NOTIFY_THRESHOLD &&
-			balanceBefore > LOW_CREDIT_NOTIFY_THRESHOLD
+			newBalance + amount > LOW_CREDIT_NOTIFY_THRESHOLD
 		) {
 			const [prefs, u, locale] = await Promise.all([
 				getNotificationPrefs(db, userId),
