@@ -18,6 +18,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@client/components/ui/table";
+import { copyText } from "@client/lib/clipboard";
 import { trpc } from "@client/lib/trpc-client";
 import { buildReferralLink } from "@shared/referral";
 import { createFileRoute } from "@tanstack/react-router";
@@ -62,13 +63,13 @@ function ReferralsPage() {
 
 	const copyLink = async () => {
 		if (!referralLink) return;
-		try {
-			await navigator.clipboard.writeText(referralLink);
+		const copied = await copyText(referralLink, {
+			success: t("referral.linkCopied", "Referral link copied"),
+			error: t("referral.copyFailed", "Could not copy link"),
+		});
+		if (copied) {
 			setCopied(true);
-			toast.success(t("referral.linkCopied", "Referral link copied"));
 			setTimeout(() => setCopied(false), 2000);
-		} catch {
-			toast.error(t("referral.copyFailed", "Could not copy link"));
 		}
 	};
 

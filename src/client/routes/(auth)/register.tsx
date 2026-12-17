@@ -16,6 +16,7 @@ import {
 	TurnstileWidget,
 } from "@client/components/ui/turnstile";
 import { authClient } from "@client/lib/auth-client";
+import { hasCookie } from "@client/lib/cookies";
 import {
 	REFERRAL_COOKIE_NAME,
 	REFERRED_REWARD_CREDITS,
@@ -113,11 +114,7 @@ function RegisterPage() {
 	// so the visitor knows the bonus will apply. Attribution itself is recorded
 	// server-side at account creation.
 	useEffect(() => {
-		setReferred(
-			document.cookie
-				.split(";")
-				.some((c) => c.trim().startsWith(`${REFERRAL_COOKIE_NAME}=`)),
-		);
+		setReferred(hasCookie(REFERRAL_COOKIE_NAME));
 	}, []);
 	const reportError = (message: string) => {
 		setErrorMessage(message);

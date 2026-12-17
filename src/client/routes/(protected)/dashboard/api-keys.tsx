@@ -41,6 +41,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@client/components/ui/table";
+import { copyText } from "@client/lib/clipboard";
 import { trpc } from "@client/lib/trpc-client";
 import { cn } from "@client/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
@@ -323,6 +324,10 @@ function ApiKeysTable({
 	onRevoke: (id: string) => void;
 }) {
 	const { t } = useTranslation();
+	const copyMessages = {
+		success: t("apiKeys.copy.copied", "Copied"),
+		error: t("apiKeys.copy.failed", "Could not copy to clipboard"),
+	};
 
 	return (
 		<Table className="min-w-[900px] table-fixed border-separate border-spacing-0 text-left text-sm font-normal">
@@ -397,8 +402,7 @@ function ApiKeysTable({
 												"Copy key prefix",
 											)}
 											onClick={() => {
-												void navigator.clipboard.writeText(row.keyPrefix);
-												toast.success(t("apiKeys.copy.copied", "Copied"));
+												void copyText(row.keyPrefix, copyMessages);
 											}}
 										>
 											<Copy className="size-3.5" />
@@ -531,6 +535,10 @@ function CreatedKeyDialog({
 	onOpenChange: () => void;
 }) {
 	const { t } = useTranslation();
+	const copyMessages = {
+		success: t("apiKeys.copy.copied", "Copied"),
+		error: t("apiKeys.copy.failed", "Could not copy to clipboard"),
+	};
 
 	return (
 		<Dialog open={createdKey !== null} onOpenChange={onOpenChange}>
@@ -554,8 +562,7 @@ function CreatedKeyDialog({
 						type="button"
 						onClick={() => {
 							if (createdKey) {
-								void navigator.clipboard.writeText(createdKey);
-								toast.success(t("apiKeys.copy.copied", "Copied"));
+								void copyText(createdKey, copyMessages);
 							}
 						}}
 					>
