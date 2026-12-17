@@ -19,7 +19,17 @@
 			"failedToSend": "Falha ao enviar o código",
 			"codeSent": "Código de verificação enviado para seu e-mail",
 			"invalidCode": "Código inválido",
-			"verified": "E-mail verificado! Redirecionando..."
+			"verified": "E-mail verificado! Redirecionando...",
+			"resendIn": "Reenviar código em {{seconds}} s",
+			"resend": "Enviar um novo código",
+			"verifiedToast": "E-mail verificado",
+			"linkFailed": "Este link de verificação não funcionou.",
+			"linkFailedTitle": "Link expirado ou inválido",
+			"linkFailedDescription": "Solicite um código de verificação abaixo.",
+			"enterCodeFor": "Digite o código de 6 dígitos que enviamos para {{email}}",
+			"checkInbox": "Enviamos um link de verificação para {{email}}. Abra-o ou receba um código de 6 dígitos.",
+			"resendOrChange": "Reenviar código ou trocar e-mail",
+			"backToSignIn": "Voltar para o login"
 		},
 		"login": {
 			"title": "Bem-vindo de volta",
@@ -29,7 +39,13 @@
 			"noAccount": "Não tem uma conta?",
 			"signUp": "Cadastre-se",
 			"completeVerification": "Por favor, complete a verificação",
-			"signInFailed": "Falha ao entrar"
+			"signInFailed": "Falha ao entrar",
+			"codeSent": "Se houver uma conta com esse e-mail, enviamos um código de acesso.",
+			"sendCode": "Enviar um código por e-mail",
+			"codeSentTo": "Digite o código de 6 dígitos enviado para {{email}}.",
+			"usePassword": "Entrar com senha",
+			"codeDescription": "Enviaremos um código de acesso de uso único",
+			"useCode": "Receber um código de acesso por e-mail"
 		},
 		"register": {
 			"title": "Criar conta",
@@ -50,7 +66,15 @@
 				"strong": "Forte",
 				"veryStrong": "Muito forte"
 			},
-			"referralBonus": "Você foi convidado! Ganhe {{credits}} créditos de bônus após a sua primeira assinatura."
+			"referralBonus": "Você foi convidado! Ganhe {{credits}} créditos de bônus após a sua primeira assinatura.",
+			"passwordTooShort_many": "A senha deve ter pelo menos {{count}} caracteres",
+			"passwordTooShort_one": "A senha deve ter pelo menos {{count}} caracteres",
+			"passwordTooShort_other": "A senha deve ter pelo menos {{count}} caracteres",
+			"failed": "Não foi possível criar sua conta",
+			"passwordPlaceholder_many": "Mín. {{count}} caracteres",
+			"passwordPlaceholder_one": "Mín. {{count}} caracteres",
+			"passwordPlaceholder_other": "Mín. {{count}} caracteres",
+			"confirmPassword": "Confirmar senha"
 		},
 		"forgotPassword": {
 			"title": "Redefinir senha",
@@ -81,6 +105,56 @@
 			"success": "Senha atualizada! Você já pode entrar.",
 			"failedToReset": "Falha ao redefinir a senha",
 			"unexpectedError": "Ocorreu um erro inesperado. Tente novamente."
+		},
+		"shell": {
+			"fast": {
+				"title": "Rápido em qualquer lugar",
+				"body": "Roda no edge da Cloudflare, perto de cada usuário."
+			},
+			"secure": {
+				"title": "Seguro por padrão",
+				"body": "Proteção contra bots, limites de uso e e-mail verificado em cada conta."
+			},
+			"billing": {
+				"title": "Cobrança integrada",
+				"body": "Planos, créditos e faturas prontos desde o primeiro dia."
+			},
+			"headline": "Tudo o que você precisa para lançar seu SaaS."
+		},
+		"passwordRule": {
+			"length_many": "Pelo menos {{count}} caracteres",
+			"length_one": "Pelo menos {{count}} caracteres",
+			"length_other": "Pelo menos {{count}} caracteres",
+			"uppercase": "Uma letra maiúscula",
+			"number": "Um número",
+			"met": "(atendido)",
+			"notMet": "(pendente)"
+		},
+		"social": {
+			"errors": {
+				"accessDenied": "O login foi cancelado.",
+				"notLinked": "Este e-mail já está cadastrado. Entre com sua senha e depois conecte o provedor em Configurações.",
+				"banned": "Esta conta está suspensa.",
+				"generic": "Falha ao entrar com o provedor. Tente novamente.",
+				"start": "Não foi possível iniciar o login com {{provider}}."
+			}
+		},
+		"turnstile": {
+			"failed": "Não foi possível carregar a verificação de segurança.",
+			"retry": "Tentar novamente"
+		},
+		"errors": {
+			"rateLimited": "Muitas tentativas. Aguarde um momento e tente novamente.",
+			"invalidCredentials": "E-mail ou senha incorretos.",
+			"userExists": "Já existe uma conta com este e-mail.",
+			"emailNotVerified": "Verifique seu e-mail antes de entrar.",
+			"passwordTooShort": "A senha é muito curta.",
+			"passwordTooLong": "A senha é muito longa.",
+			"invalidToken": "Este link é inválido ou expirou.",
+			"invalidOtp": "Código incorreto.",
+			"otpExpired": "Esse código expirou. Solicite um novo.",
+			"tooManyAttempts": "Muitos códigos incorretos. Solicite um novo.",
+			"captchaFailed": "A verificação de segurança falhou. Tente novamente."
 		}
 	},
 	"common": {
@@ -91,7 +165,14 @@
 		"or": "ou",
 		"forgotPassword": "Esqueceu a senha?",
 		"google": "Google",
-		"github": "GitHub"
+		"github": "GitHub",
+		"retry": "Tentar novamente",
+		"skipToContent": "Pular para o conteúdo",
+		"loading": "Carregando",
+		"columns": "Colunas",
+		"rowsPerPage": "Linhas por página",
+		"selectAll": "Selecionar tudo",
+		"selectRow": "Selecionar linha"
 	},
 	"dashboard": {
 		"title": "Painel",
@@ -135,13 +216,16 @@
 			"company": "Configurações da empresa",
 			"companyDescription": "Configuração fiscal e de NFSe",
 			"referrals": "Indique e ganhe",
-			"referralsDescription": "Compartilhe seu link, ganhe créditos"
+			"referralsDescription": "Compartilhe seu link, ganhe créditos",
+			"settings": "Configurações da conta",
+			"settingsDescription": "Perfil, segurança e plano"
 		},
 		"referralCta": {
 			"title": "Dê 50 créditos, ganhe 50 créditos",
 			"description": "Convide amigos — vocês dois ganham créditos quando eles assinam.",
 			"action": "Compartilhar link"
-		}
+		},
+		"subtitle": "Acompanhe cobrança, faturas e acesso à API em um só lugar."
 	},
 	"profile": {
 		"title": "Perfil",
@@ -157,7 +241,17 @@
 		"save": "Salvar alterações",
 		"updated": "Perfil atualizado",
 		"nameEmpty": "O nome não pode estar vazio",
-		"failedToUpdate": "Falha ao atualizar perfil"
+		"failedToUpdate": "Falha ao atualizar perfil",
+		"wrongPassword": "A senha atual está incorreta.",
+		"passwordChangeFailed": "Não foi possível alterar a senha",
+		"passwordChanged": "Senha alterada com sucesso",
+		"currentPassword": "Senha atual",
+		"newPassword": "Nova senha",
+		"confirmPassword": "Confirmar nova senha",
+		"revokeOthers": "Sair de todos os outros dispositivos",
+		"updatePassword": "Atualizar senha",
+		"changePassword": "Senha",
+		"changePasswordDesc": "Atualize sua senha para manter sua conta segura."
 	},
 	"billing": {
 		"title": "Faturamento",
@@ -175,7 +269,88 @@
 		"viewAll": "Ver todas as transações",
 		"activated": "Assinatura ativada! Bem-vindo ao seu plano.",
 		"canceled": "O checkout foi cancelado.",
-		"failedToOpenPortal": "Falha ao abrir o portal de faturamento"
+		"failedToOpenPortal": "Falha ao abrir o portal de faturamento",
+		"cancel": {
+			"done": "Sua assinatura terminará no fim do período.",
+			"title": "Cancelar sua assinatura?",
+			"descWithDate": "Você mantém seu plano e créditos até {{date}} e depois passa para o plano Free. Você pode retomar antes dessa data.",
+			"desc": "Você mantém seu plano até o fim do período de cobrança e depois passa para o plano Free.",
+			"confirm": "Cancelar assinatura",
+			"keep": "Manter assinatura",
+			"action": "Cancelar"
+		},
+		"change": {
+			"scheduled": "Seu plano mudará em {{date}}.",
+			"pendingPayment": "Estamos confirmando seu pagamento. Seu plano será atualizado assim que ele for aprovado.",
+			"applied": "Seu plano foi atualizado.",
+			"downgradeDesc": "Você mantém seu plano atual até {{date}} e depois muda para {{plan}}. Nenhuma cobrança hoje.",
+			"sameDesc": "Mantém seu plano atual e desfaz qualquer mudança pendente.",
+			"upgradeDesc": "Você muda para {{plan}} agora e será cobrado {{amount}} hoje (proporcional ao restante do período).",
+			"title": "Mudar para {{plan}}?",
+			"confirmScheduled": "Agendar mudança",
+			"confirm": "Confirmar mudança"
+		},
+		"packs": {
+			"title": "Comprar créditos",
+			"desc": "Pacotes de créditos avulsos. Não expiram e somam ao seu plano.",
+			"loadFailed": "Não foi possível carregar os pacotes de créditos.",
+			"bestValue": "Melhor custo",
+			"credits": "créditos",
+			"buy": "Comprar"
+		},
+		"promo": {
+			"applied": "O código {{code}} será aplicado no pagamento.",
+			"remove": "Remover código promocional"
+		},
+		"pastDue": {
+			"title": "Seu último pagamento falhou",
+			"desc": "Atualize sua forma de pagamento para manter seu plano. Tentaremos novamente automaticamente.",
+			"action": "Atualizar forma de pagamento"
+		},
+		"keptPlan": "Você mantém seu plano atual.",
+		"cancelPending": {
+			"title": "Sua assinatura está terminando",
+			"desc": "Você tem acesso até {{date}}. Mudou de ideia?"
+		},
+		"reactivate": "Manter minha assinatura",
+		"scheduled": {
+			"title": "Mudando para {{plan}}",
+			"desc": "Seu plano muda em {{date}}. Até lá você mantém seu plano atual.",
+			"keep": "Manter plano atual"
+		},
+		"trial": {
+			"started": "Seu teste de {{days}} dias do {{plan}} começou.",
+			"title": "Teste o {{plan}} grátis por {{days}} dias",
+			"desc": "{{credits}} créditos e todos os recursos do {{plan}}. Sem cartão de crédito; você volta ao Free automaticamente.",
+			"start": "Começar teste grátis"
+		},
+		"history": "Histórico de cobrança",
+		"endsOn": "Termina em",
+		"renewsOn": "Renova em",
+		"creditsAdded": "Créditos adicionados ao seu saldo.",
+		"activating": "Pagamento recebido. Ativando sua compra…",
+		"limit": {
+			"upgrade": "Fazer upgrade",
+			"buyCredits": "Obter créditos"
+		},
+		"plan": "Plano",
+		"planDesc": "Seu plano de assinatura atual",
+		"changePlan": "Mudar plano",
+		"creditsBalance": "Créditos restantes",
+		"planLimit": "Limite do plano",
+		"renewalDate": "Data de renovação",
+		"usage": "Uso",
+		"managePortal": "Gerenciar cobrança",
+		"status": "Status",
+		"sidebar": {
+			"plansTitle": "Planos flexíveis para cada necessidade",
+			"plansDesc": "Escolha o plano ideal com uma cobrança simples e clara.",
+			"creditsTitle": "Uso simples baseado em créditos",
+			"creditsDesc": "Os créditos são consumidos conforme você usa o serviço. Recarregue quando quiser com um pacote ou um plano maior.",
+			"historyTitle": "Histórico completo de transações",
+			"historyDesc": "Veja o registro completo de transações de créditos."
+		},
+		"learnMore": "Saiba mais"
 	},
 	"upgrade": {
 		"title": "Faça upgrade do seu plano",
@@ -188,7 +363,25 @@
 		"noCheckoutUrl": "Nenhuma URL de checkout retornada",
 		"failedToStartCheckout": "Falha ao iniciar o checkout",
 		"stripeNotConfigured": "Os planos pagos ainda não estão configurados. Defina as variáveis STRIPE_PRICE_* no servidor para habilitá-los.",
-		"notConfigured": "Indisponível"
+		"notConfigured": "Indisponível",
+		"switchDown": "Mudar plano",
+		"cancelFromBilling": "Cancelar em Cobrança",
+		"free": "Grátis para sempre",
+		"switchUp": "Fazer upgrade",
+		"yourPick": "Sua escolha",
+		"billedAnnually": "Cobrado anualmente · economize {{percent}}%",
+		"compare": "Comparar planos",
+		"credits": "Créditos por mês",
+		"websites": "Sites",
+		"autoUpdates": "Atualizações automáticas",
+		"support": "Suporte",
+		"apiAccess": "Acesso à API",
+		"teamManagement": "Gestão de equipes",
+		"footerTrial": "Teste o {{plan}} grátis por {{days}} dias, sem cartão. Cancele planos pagos quando quiser.",
+		"annualBilling": "Cobrança anual",
+		"saveUpTo": "Economize até {{percent}}%",
+		"included": "Incluído",
+		"notIncluded": "Não incluído"
 	},
 	"history": {
 		"title": "Histórico de créditos",
@@ -212,7 +405,8 @@
 			"adjustment": "Ajuste"
 		},
 		"previous": "Anterior",
-		"next": "Próximo"
+		"next": "Próximo",
+		"exportCsv": "Exportar CSV"
 	},
 	"invoices": {
 		"title": "Faturas",
@@ -260,8 +454,12 @@
 			"creating": "Criando…",
 			"noItems": "Adicione pelo menos um item",
 			"created": "Fatura criada",
-			"notePlaceholder": "Nota interna opcional"
-		}
+			"notePlaceholder": "Nota interna opcional",
+			"documentInvalid": "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.",
+			"removeItem": "Remover item"
+		},
+		"viewInvoice": "Ver fatura {{number}}",
+		"downloadInvoice": "Baixar fatura {{number}}"
 	},
 	"invoiceDetail": {
 		"notFound": "Fatura não encontrada",
@@ -313,7 +511,8 @@
 				"processing": "Processando",
 				"issued": "Emitida",
 				"error": "Erro",
-				"cancelled": "Cancelada"
+				"cancelled": "Cancelada",
+				"invoice_only": "Somente fatura"
 			}
 		},
 		"emailQueued": "E-mail na fila para entrega",
@@ -332,7 +531,11 @@
 		"headers": {
 			"name": "Nome",
 			"prefix": "Prefixo",
-			"created": "Criada"
+			"created": "Criada",
+			"integration": "Integração",
+			"apiKey": "Chave de API",
+			"lastUsed": "Último uso",
+			"status": "Status"
 		},
 		"revoked": "Chave de API revogada",
 		"create": {
@@ -348,8 +551,14 @@
 			"title": "Copie sua chave de API",
 			"description": "Este segredo é exibido apenas uma vez. Armazene-o em um gerenciador de senhas ou cofre de segredos.",
 			"copy": "Copiar",
-			"copied": "Copiado"
-		}
+			"copied": "Copiado",
+			"failed": "Não foi possível copiar",
+			"copyPrefix": "Copiar prefixo da chave"
+		},
+		"status": {
+			"active": "Ativa"
+		},
+		"revoke": "Revogar chave"
 	},
 	"settings": {
 		"title": "Configurações",
@@ -364,7 +573,11 @@
 			"notifications": "Notificações",
 			"billing": "Cobrança",
 			"invoices": "Faturas",
-			"company": "NFSe"
+			"company": "NFSe",
+			"security": "Segurança",
+			"appearance": "Aparência",
+			"account": "Conta",
+			"label": "Seção de configurações"
 		},
 		"company": "Empresa & fiscal",
 		"companyDesc": "CNPJ, CNAE, padrões de NFSe",
@@ -378,7 +591,92 @@
 		"deleteAccountConfirmDesc": "Isso excluirá permanentemente sua conta e todos os dados associados. Esta ação não pode ser desfeita.",
 		"cancel": "Cancelar",
 		"deleted": "Conta excluída",
-		"failedToDelete": "Falha ao excluir conta"
+		"failedToDelete": "Falha ao excluir conta",
+		"appearance": {
+			"theme": "Tema",
+			"themeDesc": "Escolha a aparência do app. Sistema segue a configuração do seu dispositivo.",
+			"language": "Idioma",
+			"languageDesc": "Usado no app e nos e-mails que enviamos para você."
+		},
+		"connected": {
+			"linked": "Conta conectada",
+			"linkedElsewhere": "Essa conta já está conectada a outro usuário.",
+			"linkFailed": "Não foi possível conectar a conta.",
+			"lastMethod": "Você não pode remover seu único método de login.",
+			"unlinkFailed": "Não foi possível desconectar a conta.",
+			"unlinked": "Conta desconectada",
+			"title": "Contas conectadas",
+			"desc": "Entre mais rápido com uma conta que você já usa.",
+			"connected": "Conectada",
+			"disconnect": "Desconectar",
+			"connect": "Conectar",
+			"addPasswordHint": "Defina uma senha ou conecte outra conta antes de desconectar esta.",
+			"confirmTitle": "Desconectar {{provider}}?",
+			"confirmDesc": "Você não poderá entrar com ela até conectá-la novamente."
+		},
+		"danger": {
+			"title": "Excluir conta"
+		},
+		"deleteAccountDesc2": "Exclua permanentemente sua conta e todo o conteúdo salvo.",
+		"currentPassword": "Senha atual",
+		"deleteAccountPasswordPlaceholder": "Digite sua senha",
+		"deleteAccountFreshSessionHint": "Obrigatória, a menos que você tenha entrado nos últimos 15 minutos.",
+		"deleteAccountReauthHint": "Por segurança, saia e entre novamente se você entrou há mais de 15 minutos.",
+		"email": {
+			"sameAddress": "Informe um endereço de e-mail diferente.",
+			"failed": "Não foi possível iniciar a troca de e-mail.",
+			"title": "Endereço de e-mail",
+			"desc": "Usado para entrar e para notificações da conta.",
+			"current": "E-mail atual",
+			"new": "Novo e-mail",
+			"confirmSent": "Confira {{email}} para confirmar a troca. Depois enviaremos um link de verificação para o novo endereço.",
+			"change": "Trocar e-mail",
+			"changed": "Seu e-mail foi atualizado"
+		},
+		"notificationPrefs": {
+			"saveFailed": "Não foi possível salvar sua preferência.",
+			"paymentReceipt": "Recibos de pagamento",
+			"paymentReceiptDesc": "Um e-mail sempre que um pagamento for aprovado.",
+			"invoice": "Faturas",
+			"invoiceDesc": "Uma cópia de cada fatura quando ela for emitida.",
+			"nfse": "NFS-e emitida",
+			"nfseDesc": "Quando uma nota fiscal de serviço (NFS-e) for emitida.",
+			"lowBalance": "Saldo de créditos baixo",
+			"lowBalanceDesc": "Quando seus créditos estiverem acabando.",
+			"subscription": "Mudanças na assinatura",
+			"subscriptionDesc": "Upgrades, downgrades, cancelamentos e renovações.",
+			"title": "Notificações por e-mail",
+			"desc": "Escolha quais e-mails você recebe. E-mails de segurança são sempre enviados."
+		},
+		"password": {
+			"setLinkSent": "Enviamos um link para {{email}} para definir sua senha.",
+			"noPassword": "Você entra com uma conta conectada. Defina uma senha para entrar também com seu e-mail.",
+			"sendSetLink": "Enviar link para definir uma senha"
+		},
+		"plan": {
+			"title": "Uso e plano",
+			"desc": "Acompanhe seu uso e gerencie sua assinatura."
+		},
+		"viewBilling": "Ver cobrança",
+		"profile": {
+			"title": "Perfil",
+			"desc": "Atualize seus dados pessoais."
+		},
+		"sessions": {
+			"revokeFailed": "Não foi possível encerrar essa sessão.",
+			"revoked": "Sessão encerrada",
+			"othersRevoked": "Todas as outras sessões foram encerradas",
+			"title": "Sessões ativas",
+			"desc": "Dispositivos conectados à sua conta.",
+			"revokeOthers": "Encerrar outras sessões",
+			"loadFailed": "Não foi possível carregar as sessões.",
+			"device": "{{browser}} no {{os}}",
+			"current": "Este dispositivo",
+			"lastActive": "Última atividade: {{date}}",
+			"revoke": "Encerrar",
+			"confirmTitle": "Encerrar outras sessões?",
+			"confirmDesc": "Os outros dispositivos precisarão entrar novamente. Este dispositivo continua conectado."
+		}
 	},
 	"company": {
 		"title": "Configurações da empresa",
@@ -442,7 +740,11 @@
 		"company": "Empresa",
 		"notifications": "Notificações",
 		"apiKeys": "Chaves de API",
-		"referrals": "Indique e ganhe"
+		"referrals": "Indique e ganhe",
+		"admin": "Administração",
+		"adminReports": "Relatórios",
+		"adminUsers": "Todos os usuários",
+		"adminActivity": "Registros de atividade"
 	},
 	"userMenu": {
 		"profile": "Perfil",
@@ -452,7 +754,15 @@
 		"darkMode": "Modo escuro",
 		"language": "Idioma",
 		"signOut": "Sair",
-		"productTour": "Tour do produto"
+		"productTour": "Tour do produto",
+		"appearance": "Aparência",
+		"theme": {
+			"light": "Claro",
+			"dark": "Escuro",
+			"system": "Sistema"
+		},
+		"signOutConfirmTitle": "Sair?",
+		"signOutConfirmDesc": "Você precisará entrar novamente para acessar sua conta."
 	},
 	"header": {
 		"dashboard": "Painel",
@@ -460,7 +770,9 @@
 		"billing": "Faturamento",
 		"profile": "Perfil",
 		"settings": "Configurações",
-		"apiKeys": "Chaves de API"
+		"apiKeys": "Chaves de API",
+		"billingHistory": "Histórico de cobrança",
+		"upgrade": "Fazer upgrade"
 	},
 	"admin": {
 		"reports": {
@@ -481,7 +793,38 @@
 			"removeAdmin": "Remover admin",
 			"makeAdmin": "Tornar admin",
 			"count_one": "{{count}} usuário no total",
-			"count_other": "{{count}} usuários no total"
+			"count_other": "{{count}} usuários no total",
+			"actionFailed": "A ação falhou",
+			"banned": "Usuário suspenso e desconectado",
+			"search": "Buscar por nome ou e-mail",
+			"filter": {
+				"all": "Todos os usuários",
+				"active": "Ativos",
+				"banned": "Suspensos",
+				"label": "Status"
+			},
+			"sort": {
+				"newest": "Mais recentes",
+				"oldest": "Mais antigos",
+				"name": "Nome",
+				"email": "E-mail",
+				"label": "Ordenar"
+			},
+			"count_many": "{{count}} usuários no total",
+			"empty": "Nenhum usuário corresponde a estes filtros.",
+			"verified": "E-mail verificado",
+			"unverified": "E-mail não verificado",
+			"suspended": "Suspenso",
+			"admin": "Admin",
+			"actions": "Ações para {{email}}",
+			"impersonate": "Entrar como este usuário",
+			"unbanned": "Usuário reativado",
+			"unban": "Reativar",
+			"ban": "Suspender",
+			"banTitle": "Suspender {{email}}?",
+			"banDesc": "Todas as sessões serão encerradas e o usuário não poderá entrar até ser reativado.",
+			"banReason": "Motivo (opcional, visível para o usuário)",
+			"banDays": "Duração em dias (vazio = até reativar)"
 		},
 		"activity": {
 			"title": "Logs de atividade",
@@ -492,8 +835,27 @@
 			"type": {
 				"sign_in": "entrou",
 				"payment": "pagamento"
+			},
+			"search": "Buscar registros...",
+			"severity": {
+				"all": "Gravidade",
+				"low": "Baixa",
+				"medium": "Média",
+				"high": "Alta",
+				"critical": "Crítica"
+			},
+			"pushAlerts": "Alertas push",
+			"headers": {
+				"timestamp": "Data e hora",
+				"eventType": "Tipo de evento",
+				"action": "Ação tomada",
+				"sourceIp": "IP de origem",
+				"destinationIp": "IP de destino",
+				"severity": "Gravidade"
 			}
-		}
+		},
+		"impersonating": "Você entrou como {{email}}.",
+		"stopImpersonating": "Voltar para minha conta"
 	},
 	"tour": {
 		"welcome": {
@@ -567,5 +929,49 @@
 			"rewarded": "Qualificado",
 			"rejected": "Não elegível"
 		}
+	},
+	"errors": {
+		"goBack": "Voltar",
+		"backToHome": "Ir para o início",
+		"general": {
+			"title": "Algo deu errado",
+			"description": "Ocorreu um erro inesperado. Tente novamente."
+		},
+		"tryAgain": "Tentar novamente",
+		"notFound": {
+			"title": "Página não encontrada",
+			"description": "A página que você procura não existe ou foi movida."
+		}
+	},
+	"sidebar": {
+		"plan": {
+			"freePlan": "Plano Free",
+			"named": "Plano {{plan}}",
+			"canceling": "Cancelando",
+			"pastDue": "Pagamento pendente",
+			"trialDaysLeft_many": "Teste · restam {{count}} dias",
+			"trialDaysLeft_one": "Teste · resta {{count}} dia",
+			"trialDaysLeft_other": "Teste · restam {{count}} dias",
+			"trial": "Teste",
+			"active": "Ativo",
+			"unlockMore": "Desbloqueie mais recursos",
+			"credits": "Créditos",
+			"upgrade": "Fazer upgrade",
+			"endsOn": "Termina em",
+			"renewsOn": "Renova em",
+			"manage": "Gerenciar cobrança"
+		}
+	},
+	"commandMenu": {
+		"trigger": "Buscar…",
+		"title": "Menu de comandos",
+		"description": "Busque páginas e ações",
+		"placeholder": "Digite um comando ou busque…",
+		"empty": "Nenhum resultado encontrado.",
+		"actions": "Ações",
+		"theme": "Tema"
+	},
+	"language": {
+		"change": "Mudar idioma"
 	}
 }

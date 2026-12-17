@@ -36,7 +36,7 @@ export function NotificationPreferencesCard() {
 			}
 			toast.error(
 				t(
-					"settings.notifications.saveFailed",
+					"settings.notificationPrefs.saveFailed",
 					"Couldn't save your preference.",
 				),
 			);
@@ -47,41 +47,44 @@ export function NotificationPreferencesCard() {
 	const items: Array<{ key: NotificationKey; label: string; desc: string }> = [
 		{
 			key: "notifyPaymentReceipt",
-			label: t("settings.notifications.paymentReceipt", "Payment receipts"),
+			label: t("settings.notificationPrefs.paymentReceipt", "Payment receipts"),
 			desc: t(
-				"settings.notifications.paymentReceiptDesc",
+				"settings.notificationPrefs.paymentReceiptDesc",
 				"An email each time a payment succeeds.",
 			),
 		},
 		{
 			key: "notifyInvoice",
-			label: t("settings.notifications.invoice", "Invoices"),
+			label: t("settings.notificationPrefs.invoice", "Invoices"),
 			desc: t(
-				"settings.notifications.invoiceDesc",
+				"settings.notificationPrefs.invoiceDesc",
 				"A copy of each invoice when it's issued.",
 			),
 		},
 		{
 			key: "notifyNfseIssued",
-			label: t("settings.notifications.nfse", "NFS-e issued"),
+			label: t("settings.notificationPrefs.nfse", "NFS-e issued"),
 			desc: t(
-				"settings.notifications.nfseDesc",
+				"settings.notificationPrefs.nfseDesc",
 				"When a Brazilian service invoice (NFS-e) is issued.",
 			),
 		},
 		{
 			key: "notifyLowBalance",
-			label: t("settings.notifications.lowBalance", "Low credit balance"),
+			label: t("settings.notificationPrefs.lowBalance", "Low credit balance"),
 			desc: t(
-				"settings.notifications.lowBalanceDesc",
+				"settings.notificationPrefs.lowBalanceDesc",
 				"When your credits are about to run out.",
 			),
 		},
 		{
 			key: "notifySubscriptionChanged",
-			label: t("settings.notifications.subscription", "Subscription changes"),
+			label: t(
+				"settings.notificationPrefs.subscription",
+				"Subscription changes",
+			),
 			desc: t(
-				"settings.notifications.subscriptionDesc",
+				"settings.notificationPrefs.subscriptionDesc",
 				"Upgrades, downgrades, cancellations and renewals.",
 			),
 		},
@@ -89,9 +92,9 @@ export function NotificationPreferencesCard() {
 
 	return (
 		<SettingsCard
-			title={t("settings.notifications.title", "Email notifications")}
+			title={t("settings.notificationPrefs.title", "Email notifications")}
 			description={t(
-				"settings.notifications.desc",
+				"settings.notificationPrefs.desc",
 				"Choose which emails you receive. Security emails are always sent.",
 			)}
 		>

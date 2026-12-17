@@ -19,7 +19,17 @@
 			"failedToSend": "Failed to send code",
 			"codeSent": "Verification code sent to your email",
 			"invalidCode": "Invalid code",
-			"verified": "Email verified! Redirecting..."
+			"verified": "Email verified! Redirecting...",
+			"resendIn": "Resend code in {{seconds}}s",
+			"resend": "Send a new code",
+			"verifiedToast": "Email verified",
+			"linkFailed": "This verification link didn't work.",
+			"linkFailedTitle": "Link expired or invalid",
+			"linkFailedDescription": "Request a verification code below instead.",
+			"enterCodeFor": "Enter the 6-digit code we sent to {{email}}",
+			"checkInbox": "We sent a verification link to {{email}}. Open it, or get a 6-digit code instead.",
+			"resendOrChange": "Resend code or change email",
+			"backToSignIn": "Back to sign in"
 		},
 		"login": {
 			"title": "Welcome back",
@@ -29,7 +39,13 @@
 			"noAccount": "Don't have an account?",
 			"signUp": "Sign up",
 			"completeVerification": "Please complete the verification",
-			"signInFailed": "Sign in failed"
+			"signInFailed": "Sign in failed",
+			"codeSent": "If an account exists for that email, we've sent a sign-in code.",
+			"sendCode": "Email me a code",
+			"codeSentTo": "Enter the 6-digit code sent to {{email}}.",
+			"usePassword": "Sign in with password instead",
+			"codeDescription": "We'll email you a one-time sign-in code",
+			"useCode": "Email me a sign-in code instead"
 		},
 		"register": {
 			"title": "Create account",
@@ -50,7 +66,13 @@
 				"strong": "Strong",
 				"veryStrong": "Very strong"
 			},
-			"referralBonus": "You were invited! Get {{credits}} bonus credits after your first subscription."
+			"referralBonus": "You were invited! Get {{credits}} bonus credits after your first subscription.",
+			"passwordTooShort_one": "Password must be at least {{count}} characters",
+			"passwordTooShort_other": "Password must be at least {{count}} characters",
+			"failed": "Could not create your account",
+			"passwordPlaceholder_one": "Min. {{count}} characters",
+			"passwordPlaceholder_other": "Min. {{count}} characters",
+			"confirmPassword": "Confirm password"
 		},
 		"forgotPassword": {
 			"title": "Reset password",
@@ -81,6 +103,55 @@
 			"success": "Password updated! You can now sign in.",
 			"failedToReset": "Failed to reset password",
 			"unexpectedError": "An unexpected error occurred. Please try again."
+		},
+		"shell": {
+			"fast": {
+				"title": "Fast everywhere",
+				"body": "Runs on Cloudflare's edge, close to every user."
+			},
+			"secure": {
+				"title": "Secure by default",
+				"body": "Bot protection, rate limits and verified email on every account."
+			},
+			"billing": {
+				"title": "Billing built in",
+				"body": "Plans, credits and invoices ready from day one."
+			},
+			"headline": "Everything you need to launch your SaaS."
+		},
+		"passwordRule": {
+			"length_one": "At least {{count}} characters",
+			"length_other": "At least {{count}} characters",
+			"uppercase": "One uppercase letter",
+			"number": "One number",
+			"met": "(met)",
+			"notMet": "(not met)"
+		},
+		"social": {
+			"errors": {
+				"accessDenied": "Sign-in was cancelled.",
+				"notLinked": "This email is already registered. Sign in with your password, then connect the provider in Settings.",
+				"banned": "This account has been suspended.",
+				"generic": "Sign-in with the provider failed. Please try again.",
+				"start": "Couldn't start sign-in with {{provider}}."
+			}
+		},
+		"turnstile": {
+			"failed": "The security check couldn't load.",
+			"retry": "Retry"
+		},
+		"errors": {
+			"rateLimited": "Too many attempts. Please wait a moment and try again.",
+			"invalidCredentials": "Incorrect email or password.",
+			"userExists": "An account with this email already exists.",
+			"emailNotVerified": "Please verify your email before signing in.",
+			"passwordTooShort": "Password is too short.",
+			"passwordTooLong": "Password is too long.",
+			"invalidToken": "This link is invalid or has expired.",
+			"invalidOtp": "That code is incorrect.",
+			"otpExpired": "That code has expired. Request a new one.",
+			"tooManyAttempts": "Too many incorrect codes. Request a new one.",
+			"captchaFailed": "Security check failed. Please try again."
 		}
 	},
 	"common": {
@@ -91,7 +162,14 @@
 		"or": "or",
 		"forgotPassword": "Forgot password?",
 		"google": "Google",
-		"github": "GitHub"
+		"github": "GitHub",
+		"retry": "Retry",
+		"skipToContent": "Skip to content",
+		"loading": "Loading",
+		"columns": "Columns",
+		"rowsPerPage": "Rows per page",
+		"selectAll": "Select all",
+		"selectRow": "Select row"
 	},
 	"dashboard": {
 		"title": "Dashboard",
@@ -135,13 +213,16 @@
 			"company": "Company settings",
 			"companyDescription": "Fiscal and NFSe setup",
 			"referrals": "Refer & earn",
-			"referralsDescription": "Share your link, earn credits"
+			"referralsDescription": "Share your link, earn credits",
+			"settings": "Account settings",
+			"settingsDescription": "Profile, security, and plan"
 		},
 		"referralCta": {
 			"title": "Give 50 credits, get 50 credits",
 			"description": "Invite friends — you both earn credits when they subscribe.",
 			"action": "Share your link"
-		}
+		},
+		"subtitle": "Monitor billing, invoices, and API access from one focused workspace."
 	},
 	"profile": {
 		"title": "Profile",
@@ -157,7 +238,17 @@
 		"save": "Save changes",
 		"updated": "Profile updated",
 		"nameEmpty": "Name cannot be empty",
-		"failedToUpdate": "Failed to update profile"
+		"failedToUpdate": "Failed to update profile",
+		"wrongPassword": "Current password is incorrect.",
+		"passwordChangeFailed": "Failed to change password",
+		"passwordChanged": "Password changed successfully",
+		"currentPassword": "Current password",
+		"newPassword": "New password",
+		"confirmPassword": "Confirm new password",
+		"revokeOthers": "Sign out of all other devices",
+		"updatePassword": "Update password",
+		"changePassword": "Password",
+		"changePasswordDesc": "Update your password to keep your account secure."
 	},
 	"billing": {
 		"title": "Billing",
@@ -175,7 +266,88 @@
 		"viewAll": "View all transactions",
 		"activated": "Subscription activated! Welcome to your plan.",
 		"canceled": "Checkout was canceled.",
-		"failedToOpenPortal": "Failed to open billing portal"
+		"failedToOpenPortal": "Failed to open billing portal",
+		"cancel": {
+			"done": "Your subscription will end at the period end.",
+			"title": "Cancel your subscription?",
+			"descWithDate": "You'll keep your plan and remaining credits until {{date}}, then move to the Free plan. You can resume any time before then.",
+			"desc": "You'll keep your plan until the end of the billing period, then move to the Free plan.",
+			"confirm": "Cancel subscription",
+			"keep": "Keep subscription",
+			"action": "Cancel"
+		},
+		"change": {
+			"scheduled": "Your plan will change on {{date}}.",
+			"pendingPayment": "We're confirming your payment. Your plan updates as soon as it goes through.",
+			"applied": "Your plan was updated.",
+			"downgradeDesc": "You'll keep your current plan until {{date}}, then switch to {{plan}}. No charge today.",
+			"sameDesc": "This keeps your current plan and undoes any pending change.",
+			"upgradeDesc": "You'll switch to {{plan}} now and be charged {{amount}} today (prorated for the rest of this period).",
+			"title": "Switch to {{plan}}?",
+			"confirmScheduled": "Schedule change",
+			"confirm": "Confirm change"
+		},
+		"packs": {
+			"title": "Top up credits",
+			"desc": "One-time credit packs. They never expire and stack with your plan.",
+			"loadFailed": "Couldn't load credit packs.",
+			"bestValue": "Best value",
+			"credits": "credits",
+			"buy": "Buy"
+		},
+		"promo": {
+			"applied": "Code {{code}} will be applied at checkout.",
+			"remove": "Remove promo code"
+		},
+		"pastDue": {
+			"title": "Your last payment failed",
+			"desc": "Update your payment method to keep your plan. We'll retry automatically.",
+			"action": "Update payment method"
+		},
+		"keptPlan": "You're keeping your current plan.",
+		"cancelPending": {
+			"title": "Your subscription is ending",
+			"desc": "You keep access until {{date}}. Changed your mind?"
+		},
+		"reactivate": "Keep my subscription",
+		"scheduled": {
+			"title": "Switching to {{plan}}",
+			"desc": "Your plan changes on {{date}}. Until then you keep your current plan.",
+			"keep": "Keep current plan"
+		},
+		"trial": {
+			"started": "Your {{days}}-day {{plan}} trial has started.",
+			"title": "Try {{plan}} free for {{days}} days",
+			"desc": "{{credits}} credits and every {{plan}} feature. No credit card required; you go back to Free automatically.",
+			"start": "Start free trial"
+		},
+		"history": "Billing history",
+		"endsOn": "Ends on",
+		"renewsOn": "Renews on",
+		"creditsAdded": "Credits added to your balance.",
+		"activating": "Payment received. Activating your purchase…",
+		"limit": {
+			"upgrade": "Upgrade",
+			"buyCredits": "Get credits"
+		},
+		"plan": "Plan",
+		"planDesc": "Your current subscription plan",
+		"changePlan": "Change plan",
+		"creditsBalance": "Credits left",
+		"planLimit": "Plan limit",
+		"renewalDate": "Renewal date",
+		"usage": "Usage",
+		"managePortal": "Manage billing",
+		"status": "Status",
+		"sidebar": {
+			"plansTitle": "Flexible Plans for Every Need",
+			"plansDesc": "Select the perfect plan for your needs with straightforward, user-friendly billing.",
+			"creditsTitle": "Simple Credit-Based Usage",
+			"creditsDesc": "Credits are consumed as you use the service. Top up anytime with a credit pack or a bigger plan.",
+			"historyTitle": "Full Transaction History",
+			"historyDesc": "View a complete log of all credit transactions for transparency and auditing."
+		},
+		"learnMore": "Learn more"
 	},
 	"upgrade": {
 		"title": "Upgrade your plan",
@@ -188,7 +360,25 @@
 		"noCheckoutUrl": "No checkout URL returned",
 		"failedToStartCheckout": "Failed to start checkout",
 		"stripeNotConfigured": "Paid plans aren't configured yet. Set the STRIPE_PRICE_* variables on the server to enable them.",
-		"notConfigured": "Not available"
+		"notConfigured": "Not available",
+		"switchDown": "Switch plan",
+		"cancelFromBilling": "Cancel from Billing",
+		"free": "Free forever",
+		"switchUp": "Upgrade",
+		"yourPick": "Your pick",
+		"billedAnnually": "Billed annually · save {{percent}}%",
+		"compare": "Compare plans",
+		"credits": "Credits per month",
+		"websites": "Websites",
+		"autoUpdates": "Auto-updates",
+		"support": "Support",
+		"apiAccess": "API access",
+		"teamManagement": "Team management",
+		"footerTrial": "Try {{plan}} free for {{days}} days, no card required. Cancel paid plans anytime.",
+		"annualBilling": "Annual billing",
+		"saveUpTo": "Save up to {{percent}}%",
+		"included": "Included",
+		"notIncluded": "Not included"
 	},
 	"history": {
 		"title": "Credit history",
@@ -212,7 +402,8 @@
 			"adjustment": "Adjustment"
 		},
 		"previous": "Previous",
-		"next": "Next"
+		"next": "Next",
+		"exportCsv": "Export CSV"
 	},
 	"invoices": {
 		"title": "Invoices",
@@ -260,8 +451,12 @@
 			"creating": "Creating…",
 			"noItems": "Add at least one item",
 			"created": "Invoice created",
-			"notePlaceholder": "Optional internal note"
-		}
+			"notePlaceholder": "Optional internal note",
+			"documentInvalid": "Enter a valid CPF (11 digits) or CNPJ (14 digits).",
+			"removeItem": "Remove item"
+		},
+		"viewInvoice": "View invoice {{number}}",
+		"downloadInvoice": "Download invoice {{number}}"
 	},
 	"invoiceDetail": {
 		"notFound": "Invoice not found",
@@ -313,7 +508,8 @@
 				"processing": "Processing",
 				"issued": "Issued",
 				"error": "Error",
-				"cancelled": "Cancelled"
+				"cancelled": "Cancelled",
+				"invoice_only": "Invoice only"
 			}
 		},
 		"emailQueued": "Email queued for delivery",
@@ -332,7 +528,11 @@
 		"headers": {
 			"name": "Name",
 			"prefix": "Prefix",
-			"created": "Created"
+			"created": "Created",
+			"integration": "Integration",
+			"apiKey": "API Key",
+			"lastUsed": "Last Used",
+			"status": "Status"
 		},
 		"revoked": "API key revoked",
 		"create": {
@@ -348,8 +548,14 @@
 			"title": "Copy your API key",
 			"description": "This secret is only shown once. Store it in a password manager or secret store.",
 			"copy": "Copy",
-			"copied": "Copied"
-		}
+			"copied": "Copied",
+			"failed": "Could not copy to clipboard",
+			"copyPrefix": "Copy key prefix"
+		},
+		"status": {
+			"active": "Active"
+		},
+		"revoke": "Revoke key"
 	},
 	"settings": {
 		"title": "Settings",
@@ -364,7 +570,11 @@
 			"notifications": "Notifications",
 			"billing": "Billing",
 			"invoices": "Invoices",
-			"company": "NFSe"
+			"company": "NFSe",
+			"security": "Security",
+			"appearance": "Appearance",
+			"account": "Account",
+			"label": "Settings section"
 		},
 		"company": "Company & fiscal",
 		"companyDesc": "CNPJ, CNAE, NFSe defaults",
@@ -378,7 +588,92 @@
 		"deleteAccountConfirmDesc": "This will permanently delete your account and all associated data. This action cannot be undone.",
 		"cancel": "Cancel",
 		"deleted": "Account deleted",
-		"failedToDelete": "Failed to delete account"
+		"failedToDelete": "Failed to delete account",
+		"appearance": {
+			"theme": "Theme",
+			"themeDesc": "Choose how the app looks. System follows your device setting.",
+			"language": "Language",
+			"languageDesc": "Used for the app and for the emails we send you."
+		},
+		"connected": {
+			"linked": "Account connected",
+			"linkedElsewhere": "That account is already connected to another user.",
+			"linkFailed": "Could not connect the account.",
+			"lastMethod": "You can't remove your only sign-in method.",
+			"unlinkFailed": "Could not disconnect the account.",
+			"unlinked": "Account disconnected",
+			"title": "Connected accounts",
+			"desc": "Sign in faster with an account you already use.",
+			"connected": "Connected",
+			"disconnect": "Disconnect",
+			"connect": "Connect",
+			"addPasswordHint": "Set a password or connect another account before disconnecting this one.",
+			"confirmTitle": "Disconnect {{provider}}?",
+			"confirmDesc": "You won't be able to sign in with it until you connect it again."
+		},
+		"danger": {
+			"title": "Delete account"
+		},
+		"deleteAccountDesc2": "Permanently delete your account and all saved content.",
+		"currentPassword": "Current password",
+		"deleteAccountPasswordPlaceholder": "Enter your password",
+		"deleteAccountFreshSessionHint": "Required unless you signed in within the last 15 minutes.",
+		"deleteAccountReauthHint": "For your security, sign out and back in first if you signed in more than 15 minutes ago.",
+		"email": {
+			"sameAddress": "Enter a different email address.",
+			"failed": "Could not start the email change.",
+			"title": "Email address",
+			"desc": "Used to sign in and for account notifications.",
+			"current": "Current email",
+			"new": "New email",
+			"confirmSent": "Check {{email}} to confirm the change. We'll then send a verification link to the new address.",
+			"change": "Change email",
+			"changed": "Your email address was updated"
+		},
+		"notificationPrefs": {
+			"saveFailed": "Couldn't save your preference.",
+			"paymentReceipt": "Payment receipts",
+			"paymentReceiptDesc": "An email each time a payment succeeds.",
+			"invoice": "Invoices",
+			"invoiceDesc": "A copy of each invoice when it's issued.",
+			"nfse": "NFS-e issued",
+			"nfseDesc": "When a Brazilian service invoice (NFS-e) is issued.",
+			"lowBalance": "Low credit balance",
+			"lowBalanceDesc": "When your credits are about to run out.",
+			"subscription": "Subscription changes",
+			"subscriptionDesc": "Upgrades, downgrades, cancellations and renewals.",
+			"title": "Email notifications",
+			"desc": "Choose which emails you receive. Security emails are always sent."
+		},
+		"password": {
+			"setLinkSent": "We sent a link to {{email}} to set your password.",
+			"noPassword": "You sign in with a connected account. Set a password to also sign in with your email.",
+			"sendSetLink": "Email me a link to set a password"
+		},
+		"plan": {
+			"title": "Usage & plan",
+			"desc": "Track your usage and manage your subscription."
+		},
+		"viewBilling": "View billing",
+		"profile": {
+			"title": "Profile",
+			"desc": "Update your personal details used across your workspace."
+		},
+		"sessions": {
+			"revokeFailed": "Could not sign out that session.",
+			"revoked": "Session signed out",
+			"othersRevoked": "Signed out of all other sessions",
+			"title": "Active sessions",
+			"desc": "Devices currently signed in to your account.",
+			"revokeOthers": "Sign out other sessions",
+			"loadFailed": "Couldn't load sessions.",
+			"device": "{{browser}} on {{os}}",
+			"current": "This device",
+			"lastActive": "Last active {{date}}",
+			"revoke": "Sign out",
+			"confirmTitle": "Sign out other sessions?",
+			"confirmDesc": "Every other device will need to sign in again. This device stays signed in."
+		}
 	},
 	"company": {
 		"title": "Company Settings",
@@ -442,7 +737,11 @@
 		"company": "Company",
 		"notifications": "Notifications",
 		"apiKeys": "API Keys",
-		"referrals": "Refer & earn"
+		"referrals": "Refer & earn",
+		"admin": "Admin",
+		"adminReports": "Reports",
+		"adminUsers": "All Users",
+		"adminActivity": "Activity Logs"
 	},
 	"userMenu": {
 		"profile": "Profile",
@@ -452,7 +751,15 @@
 		"darkMode": "Dark mode",
 		"language": "Language",
 		"signOut": "Sign out",
-		"productTour": "Product tour"
+		"productTour": "Product tour",
+		"appearance": "Appearance",
+		"theme": {
+			"light": "Light",
+			"dark": "Dark",
+			"system": "System"
+		},
+		"signOutConfirmTitle": "Sign out?",
+		"signOutConfirmDesc": "You'll need to sign in again to access your account."
 	},
 	"header": {
 		"dashboard": "Dashboard",
@@ -460,7 +767,9 @@
 		"billing": "Billing",
 		"profile": "Profile",
 		"settings": "Settings",
-		"apiKeys": "API Keys"
+		"apiKeys": "API Keys",
+		"billingHistory": "Billing history",
+		"upgrade": "Upgrade plan"
 	},
 	"admin": {
 		"reports": {
@@ -481,7 +790,37 @@
 			"removeAdmin": "Remove admin",
 			"makeAdmin": "Make admin",
 			"count_one": "{{count}} user total",
-			"count_other": "{{count}} users total"
+			"count_other": "{{count}} users total",
+			"actionFailed": "Action failed",
+			"banned": "User suspended and signed out",
+			"search": "Search by name or email",
+			"filter": {
+				"all": "All users",
+				"active": "Active",
+				"banned": "Suspended",
+				"label": "Status"
+			},
+			"sort": {
+				"newest": "Newest first",
+				"oldest": "Oldest first",
+				"name": "Name",
+				"email": "Email",
+				"label": "Sort"
+			},
+			"empty": "No users match these filters.",
+			"verified": "Email verified",
+			"unverified": "Email not verified",
+			"suspended": "Suspended",
+			"admin": "Admin",
+			"actions": "Actions for {{email}}",
+			"impersonate": "Sign in as user",
+			"unbanned": "User reactivated",
+			"unban": "Reactivate",
+			"ban": "Suspend",
+			"banTitle": "Suspend {{email}}?",
+			"banDesc": "They'll be signed out everywhere and can't sign in until reactivated.",
+			"banReason": "Reason (optional, shown to the user)",
+			"banDays": "Duration in days (empty = until reactivated)"
 		},
 		"activity": {
 			"title": "Activity Logs",
@@ -492,8 +831,27 @@
 			"type": {
 				"sign_in": "signed in",
 				"payment": "payment"
+			},
+			"search": "Search Logs...",
+			"severity": {
+				"all": "Severity",
+				"low": "Low",
+				"medium": "Medium",
+				"high": "High",
+				"critical": "Critical"
+			},
+			"pushAlerts": "Push Alerts",
+			"headers": {
+				"timestamp": "Timestamp",
+				"eventType": "Event Type",
+				"action": "Action Taken",
+				"sourceIp": "Source IP",
+				"destinationIp": "Destination IP",
+				"severity": "Severity"
 			}
-		}
+		},
+		"impersonating": "You're signed in as {{email}}.",
+		"stopImpersonating": "Return to my account"
 	},
 	"tour": {
 		"welcome": {
@@ -567,5 +925,48 @@
 			"rewarded": "Qualified",
 			"rejected": "Not eligible"
 		}
+	},
+	"errors": {
+		"goBack": "Go back",
+		"backToHome": "Back to home",
+		"general": {
+			"title": "Something went wrong",
+			"description": "An unexpected error occurred. Please try again."
+		},
+		"tryAgain": "Try again",
+		"notFound": {
+			"title": "Page not found",
+			"description": "The page you're looking for doesn't exist or has been moved."
+		}
+	},
+	"sidebar": {
+		"plan": {
+			"freePlan": "Free Plan",
+			"named": "{{plan}} plan",
+			"canceling": "Canceling",
+			"pastDue": "Past due",
+			"trialDaysLeft_one": "Trial · {{count}} day left",
+			"trialDaysLeft_other": "Trial · {{count}} days left",
+			"trial": "Trial",
+			"active": "Active",
+			"unlockMore": "Unlock more features",
+			"credits": "Credits",
+			"upgrade": "Upgrade",
+			"endsOn": "Ends on",
+			"renewsOn": "Renews on",
+			"manage": "Manage billing"
+		}
+	},
+	"commandMenu": {
+		"trigger": "Search…",
+		"title": "Command menu",
+		"description": "Search pages and actions",
+		"placeholder": "Type a command or search…",
+		"empty": "No results found.",
+		"actions": "Actions",
+		"theme": "Theme"
+	},
+	"language": {
+		"change": "Change language"
 	}
 }
