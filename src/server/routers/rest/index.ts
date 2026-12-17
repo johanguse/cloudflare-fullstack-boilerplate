@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { getConfiguredSocialProviders } from "../../lib/social-auth";
 import type { AppBindings } from "../../lib/types";
+import { registerCreditRoutes } from "./credits";
 import { registerInvoiceRoutes } from "./invoices";
 import { registerWebhookRoutes } from "./webhooks";
 
@@ -22,3 +23,4 @@ restApiRouter.get("/auth/providers", (c) => {
 
 registerWebhookRoutes(restApiRouter);
 registerInvoiceRoutes(restApiRouter);
+registerCreditRoutes(restApiRouter);

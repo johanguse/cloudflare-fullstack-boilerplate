@@ -10,9 +10,9 @@ import {
 
 export function registerInvoiceRoutes(app: Hono<AppBindings>) {
 	// -----------------------------------------------------------------------
-	// GET /api/invoices/export — download all invoices as CSV
+	// GET /api/v1/invoices/export — download all invoices as CSV
 	// -----------------------------------------------------------------------
-	app.get("/api/invoices/export", async (c) => {
+	app.get("/invoices/export", async (c) => {
 		const db = c.get("db");
 		const session = c.get("session" as never) as
 			| { userId: string }
@@ -37,9 +37,9 @@ export function registerInvoiceRoutes(app: Hono<AppBindings>) {
 	});
 
 	// -----------------------------------------------------------------------
-	// GET /api/invoices/:id/download — serve invoice HTML (print-to-PDF)
+	// GET /api/v1/invoices/:id/download — serve invoice HTML (print-to-PDF)
 	// -----------------------------------------------------------------------
-	app.get("/api/invoices/:id/download", async (c) => {
+	app.get("/invoices/:id/download", async (c) => {
 		const db = c.get("db");
 		const session = c.get("session" as never) as
 			| { userId: string }

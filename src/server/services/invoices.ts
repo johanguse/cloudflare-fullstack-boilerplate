@@ -388,7 +388,8 @@ export async function listInvoices(
 // Neutralize spreadsheet formula injection: a cell beginning with = + - @ or a
 // control char is treated as a formula by Excel/Sheets. Prefix with a single
 // quote so it is always rendered as text.
-function csvCell(value: unknown): string {
+/** CSV cell, quoted and neutralised against spreadsheet formula injection. */
+export function csvCell(value: unknown): string {
 	let str = String(value ?? "");
 	if (/^[=+\-@\t\r]/.test(str)) {
 		str = `'${str}`;

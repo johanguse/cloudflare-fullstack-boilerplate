@@ -122,7 +122,7 @@ export const invoicesRouter = router({
 					.where(eq(invoiceSchema.invoices.id, invoice.id));
 			}
 
-			return { downloadUrl: `/api/invoices/${invoice.id}/download` };
+			return { downloadUrl: `/api/v1/invoices/${invoice.id}/download` };
 		}),
 
 	// -------------------------------------------------------------------------

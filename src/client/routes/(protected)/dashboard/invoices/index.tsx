@@ -391,7 +391,7 @@ function InvoicesPage() {
 	const totalPages = Math.ceil(total / PAGE_SIZE);
 
 	function handleExportCsv() {
-		window.location.href = "/api/invoices/export";
+		window.location.href = "/api/v1/invoices/export";
 	}
 
 	return (
@@ -545,7 +545,7 @@ function InvoicesPage() {
 													nativeButton={false}
 													render={
 														<a
-															href={`/api/invoices/${inv.id}/download`}
+															href={`/api/v1/invoices/${inv.id}/download`}
 															aria-label={t(
 																"invoices.downloadInvoice",
 																"Download invoice {{number}}",

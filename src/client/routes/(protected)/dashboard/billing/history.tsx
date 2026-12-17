@@ -19,7 +19,7 @@ import {
 import { formatDate } from "@client/lib/formatters";
 import { trpc } from "@client/lib/trpc-client";
 import { createFileRoute } from "@tanstack/react-router";
-import { CreditCard } from "lucide-react";
+import { CreditCard, Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -52,13 +52,24 @@ function BillingHistoryPage() {
 
 	return (
 		<div className="w-full space-y-6">
-			<div>
-				<h1 className="text-2xl font-semibold tracking-tight">
-					{t("history.title", "Credit history")}
-				</h1>
-				<p className="text-sm text-muted-foreground">
-					{t("history.subtitle", "Full log of your credit transactions")}
-				</p>
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h1 className="text-2xl font-semibold tracking-tight">
+						{t("history.title", "Credit history")}
+					</h1>
+					<p className="text-sm text-muted-foreground">
+						{t("history.subtitle", "Full log of your credit transactions")}
+					</p>
+				</div>
+				<Button
+					variant="outline"
+					size="sm"
+					nativeButton={false}
+					render={<a href="/api/v1/credits/transactions.csv" download />}
+				>
+					<Download className="size-3.5" aria-hidden="true" />
+					{t("history.exportCsv", "Export CSV")}
+				</Button>
 			</div>
 
 			<Card>
