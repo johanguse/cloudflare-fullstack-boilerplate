@@ -14,10 +14,11 @@ import {
 	REFERRAL_COOKIE_MAX_AGE,
 	REFERRAL_COOKIE_NAME,
 } from "../shared/referral";
-import { initDb } from "./db";
+import { runCronJobs } from "./lib/cron";
 import { getSentryOptions } from "./lib/sentry";
 import { trpcServer } from "./lib/trpc-http";
 import type { AppBindings, StripeWebhookMessage } from "./lib/types";
+import { apiRateLimitMiddleware } from "./middlewares/apiRateLimitMiddleware";
 import authMiddleware from "./middlewares/authMiddleware";
 import corsMiddleware from "./middlewares/corsMiddleware";
 import { csrfMiddleware } from "./middlewares/csrfMiddleware";
@@ -25,7 +26,6 @@ import sessionMiddleware from "./middlewares/sessionMiddleware";
 import { appRouter } from "./routers";
 import { restApiRouter } from "./routers/rest";
 import { processStripeWebhookBatch } from "./routers/rest/webhooks";
-import { runScheduledCleanup } from "./services/cron-cleanup";
 
 const app = new Hono<AppBindings>({ strict: false });
 
@@ -148,6 +148,8 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 // REST API
 app.route("/api/v1", restApiRouter);
 
+app.use("/trpc/*", apiRateLimitMiddleware);
+
 // tRPC — only on app domain
 app.use("/trpc/*", async (c, next) => {
 	if (c.get("isApiDomain") && c.env.ENVIRONMENT === "production") {
@@ -229,12 +231,7 @@ const scheduled = async (
 	_ctx: ExecutionContext,
 ) => {
 	console.log(`[CRON] ${controller.cron} at ${new Date().toISOString()}`);
-	try {
-		const db = initDb(env);
-		await runScheduledCleanup(db);
-	} catch (e) {
-		console.error("[CRON] cleanup failed:", e);
-	}
+	await runCronJobs(controller.cron, env);
 };
 
 // Queue handler — processes verified Stripe webhook events asynchronously.
