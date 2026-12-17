@@ -31,6 +31,7 @@ import { applyCompletedCheckoutSession } from "../../services/billing-fulfillmen
 import { addCredits, clawbackCredits } from "../../services/credits";
 import { resolveForeignCurrencyAmount } from "../../services/currency-conversion";
 import {
+	sendCheckoutAbandonedEmail,
 	sendInvoiceNotificationEmail,
 	sendPaymentFailedEmail,
 	sendPaymentReceiptEmail,
@@ -258,6 +259,39 @@ export async function processStripeWebhookEvent(params: {
 				console.info(
 					`[stripe] Checkout session expired (${session.mode}) for user ${userId}: ${session.id}`,
 				);
+				// Nudge abandoned subscription checkouts once (event dedup makes
+				// redeliveries no-ops). Respects the subscription email preference.
+				if (session.mode === "subscription") {
+					const abandonedPlan = session.metadata?.plan;
+					scheduleBackground(
+						(async () => {
+							try {
+								const [prefs, owner, locale] = await Promise.all([
+									getNotificationPrefs(db, userId),
+									db
+										.select({
+											email: authSchema.user.email,
+											name: authSchema.user.name,
+										})
+										.from(authSchema.user)
+										.where(eq(authSchema.user.id, userId))
+										.get(),
+									getUserLocale(db, userId),
+								]);
+								if (!prefs.notifySubscriptionChanged || !owner?.email) return;
+								await sendCheckoutAbandonedEmail(
+									env,
+									createAppConfig(env),
+									{ email: owner.email, name: owner.name },
+									abandonedPlan,
+									locale,
+								);
+							} catch (err) {
+								console.error("[email] checkout.session.expired", err);
+							}
+						})(),
+					);
+				}
 				break;
 			}
 

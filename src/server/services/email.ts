@@ -1,4 +1,5 @@
 import { renderChangeEmailConfirmation } from "../emails/change-email";
+import { renderCheckoutAbandonedEmail } from "../emails/checkout-abandoned";
 import { getEmailT } from "../emails/i18n";
 import { renderInvoiceEmail } from "../emails/invoice";
 import { renderLowBalanceAlertEmail } from "../emails/low-balance-alert";
@@ -325,6 +326,27 @@ export async function sendLowBalanceEmail(
 	return sendEmail(env, config, {
 		to,
 		subject: t.lowBalance.subject(config.appName),
+		html,
+	});
+}
+
+export async function sendCheckoutAbandonedEmail(
+	env: AppEnv,
+	config: AppConfig,
+	to: EmailRecipient,
+	plan: string | undefined,
+	locale?: string,
+) {
+	const t = getEmailT(locale);
+	const query = plan ? `?plan=${encodeURIComponent(plan)}` : "";
+	const html = renderCheckoutAbandonedEmail({
+		appName: config.appName,
+		upgradeUrl: `${config.frontendUrl}/dashboard/billing/upgrade${query}`,
+		locale,
+	});
+	return sendEmail(env, config, {
+		to,
+		subject: t.checkoutAbandoned.subject(config.appName),
 		html,
 	});
 }

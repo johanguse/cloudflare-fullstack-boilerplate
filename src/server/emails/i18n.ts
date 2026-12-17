@@ -78,6 +78,13 @@ const translations = {
 			download: "Download invoice",
 			nfseLink: "NFSe / tax document",
 		},
+		checkoutAbandoned: {
+			subject: (appName: string) => `Your upgrade is waiting — ${appName}`,
+			title: "Finish your upgrade",
+			body: "Your checkout session expired before payment was completed. Your plan hasn't changed; pick up where you left off any time.",
+			cta: "Finish upgrading",
+			footer: "Not interested? You can ignore this email.",
+		},
 		subscriptionChanged: {
 			subject: (appName: string) => `Subscription update — ${appName}`,
 			title: "Subscription update",
@@ -184,6 +191,13 @@ const translations = {
 			download: "Baixar fatura",
 			nfseLink: "NFSe / documento fiscal",
 		},
+		checkoutAbandoned: {
+			subject: (appName: string) => `Seu upgrade está esperando — ${appName}`,
+			title: "Conclua seu upgrade",
+			body: "Sua sessão de pagamento expirou antes da conclusão. Seu plano não mudou; continue de onde parou quando quiser.",
+			cta: "Concluir upgrade",
+			footer: "Não tem interesse? Pode ignorar este e-mail.",
+		},
 		subscriptionChanged: {
 			subject: (appName: string) => `Atualização de assinatura — ${appName}`,
 			title: "Atualização de assinatura",
@@ -289,6 +303,13 @@ const translations = {
 			cta: "Ver factura",
 			download: "Descargar factura",
 			nfseLink: "NFSe / documento fiscal",
+		},
+		checkoutAbandoned: {
+			subject: (appName: string) => `Tu mejora te espera — ${appName}`,
+			title: "Completa tu mejora",
+			body: "Tu sesión de pago expiró antes de completarse. Tu plan no cambió; retoma donde lo dejaste cuando quieras.",
+			cta: "Completar mejora",
+			footer: "¿No te interesa? Puedes ignorar este correo.",
 		},
 		subscriptionChanged: {
 			subject: (appName: string) => `Actualización de suscripción — ${appName}`,

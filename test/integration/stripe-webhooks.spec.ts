@@ -19,6 +19,7 @@ import {
 } from "@server/routers/rest/webhooks";
 import { addCredits, clawbackCredits } from "@server/services/credits";
 import {
+	sendCheckoutAbandonedEmail,
 	sendPaymentFailedEmail,
 	sendRefundConfirmationEmail,
 } from "@server/services/email";
@@ -54,6 +55,7 @@ vi.mock("@server/services/email", async (importOriginal) => {
 	return {
 		...actual,
 		sendPaymentFailedEmail: vi.fn(async () => ({ ok: true })),
+		sendCheckoutAbandonedEmail: vi.fn(async () => ({ ok: true })),
 		sendRefundConfirmationEmail: vi.fn(async () => ({ ok: true })),
 	};
 });
@@ -579,6 +581,32 @@ describe("Stripe subscription, credit pack, refund, and invoice webhook handlers
 			lastStripeEventCreated: 1_800_000_000,
 		});
 		expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+	});
+
+	it("emails a reminder for an abandoned subscription checkout", async () => {
+		const { app } = createRouteFixture({ subscriptionRow: null });
+		await deliver(app, "checkout.session.expired", {
+			id: "cs_expired",
+			mode: "subscription",
+			metadata: { userId: "user_local", plan: "professional" },
+		});
+		expect(sendCheckoutAbandonedEmail).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.anything(),
+			expect.objectContaining({ email: "owner@example.com" }),
+			"professional",
+			expect.anything(),
+		);
+	});
+
+	it("skips the reminder when the user subscribed anyway", async () => {
+		const { app } = createRouteFixture();
+		await deliver(app, "checkout.session.expired", {
+			id: "cs_expired_2",
+			mode: "subscription",
+			metadata: { userId: "user_local" },
+		});
+		expect(sendCheckoutAbandonedEmail).not.toHaveBeenCalled();
 	});
 
 	it("claws back refunded credit pack and sends refund confirmation email", async () => {
