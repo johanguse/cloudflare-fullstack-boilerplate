@@ -3,11 +3,16 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { captcha, emailOTP } from "better-auth/plugins";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
+import {
+	MAX_PASSWORD_LENGTH,
+	MIN_PASSWORD_LENGTH,
+	SOCIAL_PROVIDER_IDS,
+} from "../../shared/auth";
 import { REFERRAL_COOKIE_NAME } from "../../shared/referral";
 import * as schema from "../db/schema/auth";
 import { sendOtpEmail } from "../services/email";
 import { recordReferralAttribution } from "../services/referral";
-import { getUserLocale } from "../services/user-locale";
+import { getUserLocale, getUserLocaleByEmail } from "../services/user-locale";
 import {
 	AUTH_CAPTCHA_ENDPOINTS,
 	AUTH_EMAIL_ENDPOINTS,
@@ -16,6 +21,7 @@ import {
 } from "./auth-security";
 import { createAppConfig } from "./config";
 import { readCookie } from "./cookies";
+import { buildSocialProviders } from "./social-auth";
 import type { AppBindings } from "./types";
 
 export const createAuth = (
@@ -63,8 +69,8 @@ export const createAuth = (
 		emailAndPassword: {
 			enabled: true,
 			revokeSessionsOnPasswordReset: true,
-			minPasswordLength: 10,
-			maxPasswordLength: 128,
+			minPasswordLength: MIN_PASSWORD_LENGTH,
+			maxPasswordLength: MAX_PASSWORD_LENGTH,
 			requireEmailVerification: true,
 			async sendResetPassword({ user, url }) {
 				if (config.isDevelopment) {
@@ -83,6 +89,8 @@ export const createAuth = (
 			},
 		},
 		emailVerification: {
+			// The emailed link signs the user in, so it lands on the dashboard.
+			autoSignInAfterVerification: true,
 			async sendVerificationEmail({ user, url }) {
 				if (config.isDevelopment) {
 					console.log(
@@ -101,14 +109,14 @@ export const createAuth = (
 				);
 			},
 		},
-		socialProviders: {
-			google: {
-				clientId: env.BETTER_AUTH_GOOGLE_CLIENT_ID ?? "",
-				clientSecret: env.BETTER_AUTH_GOOGLE_CLIENT_SECRET ?? "",
-			},
-			github: {
-				clientId: env.BETTER_AUTH_GITHUB_CLIENT_ID ?? "",
-				clientSecret: env.BETTER_AUTH_GITHUB_CLIENT_SECRET ?? "",
+		// Only providers with both credentials configured are registered; the
+		// client discovers them via GET /api/v1/auth/providers.
+		socialProviders: buildSocialProviders(env),
+		account: {
+			accountLinking: {
+				enabled: true,
+				// Google and GitHub verify emails, so a matching address can link.
+				trustedProviders: [...SOCIAL_PROVIDER_IDS],
 			},
 		},
 		// D1 is authoritative for sessions and single-use verification values.
@@ -184,13 +192,17 @@ export const createAuth = (
 			...captchaPlugins,
 			emailOTP({
 				expiresIn: 600,
+				// Code sign-in is for existing accounts; new accounts go through
+				// /register (name, password policy, referral hint).
+				disableSignUp: true,
 				storeOTP: "hashed",
 				async sendVerificationOTP({ email, otp, type }) {
 					if (config.isDevelopment) {
 						console.log(`[DEV] OTP for ${email} (${type}): ${otp}`);
 						return;
 					}
-					await sendOtpEmail(env, config, email, otp, type);
+					const locale = await getUserLocaleByEmail(db, email);
+					await sendOtpEmail(env, config, email, otp, type, locale);
 				},
 			}),
 		],
