@@ -20,6 +20,7 @@ import { trpcServer } from "./lib/trpc-http";
 import type { AppBindings, StripeWebhookMessage } from "./lib/types";
 import authMiddleware from "./middlewares/authMiddleware";
 import corsMiddleware from "./middlewares/corsMiddleware";
+import { csrfMiddleware } from "./middlewares/csrfMiddleware";
 import sessionMiddleware from "./middlewares/sessionMiddleware";
 import { appRouter } from "./routers";
 import { restApiRouter } from "./routers/rest";
@@ -69,6 +70,7 @@ app.use("*", async (c, next) => {
 });
 app.use("*", authMiddleware);
 app.use("*", corsMiddleware);
+app.use("*", csrfMiddleware);
 app.use("*", sessionMiddleware);
 app.use("*", timing());
 // Built per environment: local dev needs Vite's inline React-refresh preamble
