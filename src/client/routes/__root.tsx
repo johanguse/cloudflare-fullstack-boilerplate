@@ -20,8 +20,12 @@ const Devtools = import.meta.env.DEV
 			return {
 				default: () => (
 					<>
-						<TanStackRouterDevtools position="bottom-right" />
-						<ReactQueryDevtools buttonPosition="top-right" />
+						<TanStackRouterDevtools
+							position="bottom-right"
+							// Stacked above the React Query toggle in the same corner.
+							toggleButtonProps={{ style: { bottom: "3.75rem" } }}
+						/>
+						<ReactQueryDevtools buttonPosition="bottom-right" />
 					</>
 				),
 			};
