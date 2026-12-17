@@ -15,6 +15,13 @@
       "when": 1797457933552,
       "tag": "0001_stripe_reliability",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797517722454,
+      "tag": "0002_scheduled_plan_changes",
+      "breakpoints": true
     }
   ]
 }

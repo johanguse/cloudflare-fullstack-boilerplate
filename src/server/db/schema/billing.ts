@@ -1,4 +1,5 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { PLAN_CATALOG, type PlanId } from "../../../shared/plans";
 import { user } from "./auth";
 
 export const subscriptions = sqliteTable("subscriptions", {
@@ -27,6 +28,16 @@ export const subscriptions = sqliteTable("subscriptions", {
 		.notNull()
 		.default(false),
 	creditBalance: integer("credit_balance").notNull().default(0),
+	// A downgrade / switch to monthly scheduled for the period end through a
+	// Stripe Subscription Schedule. Cleared when it takes effect or is undone.
+	scheduledPlan: text("scheduled_plan", {
+		enum: ["free", "starter", "professional", "business", "agency"],
+	}),
+	scheduledBillingCycle: text("scheduled_billing_cycle", {
+		enum: ["monthly", "annual"],
+	}),
+	scheduledChangeAt: integer("scheduled_change_at", { mode: "timestamp" }),
+	stripeScheduleId: text("stripe_schedule_id"),
 	// Unix timestamp (seconds) of the newest applied Stripe subscription event.
 	// Guards against out-of-order or stale webhook redeliveries reviving a
 	// canceled subscription or overwriting a newer plan change.
@@ -115,22 +126,12 @@ export const webhookEvents = sqliteTable("webhook_events", {
 export type WebhookEvent = typeof webhookEvents.$inferSelect;
 export type NewWebhookEvent = typeof webhookEvents.$inferInsert;
 
-export const plans = [
-	{ id: "free", name: "Free", creditsPerMonth: 50, priceInCents: 0 },
-	{ id: "starter", name: "Starter", creditsPerMonth: 200, priceInCents: 499 },
-	{
-		id: "professional",
-		name: "Professional",
-		creditsPerMonth: 600,
-		priceInCents: 1299,
-	},
-	{
-		id: "business",
-		name: "Business",
-		creditsPerMonth: 1500,
-		priceInCents: 2999,
-	},
-	{ id: "agency", name: "Agency", creditsPerMonth: 4000, priceInCents: 6999 },
-] as const;
+// Plans are defined once in src/shared/plans.ts (shared with the pricing UI).
+export const plans = PLAN_CATALOG.map((p) => ({
+	id: p.id,
+	name: p.name,
+	creditsPerMonth: p.creditsPerMonth,
+	priceInCents: p.monthlyPriceInCents,
+}));
 
-export type PlanId = (typeof plans)[number]["id"];
+export type { PlanId };

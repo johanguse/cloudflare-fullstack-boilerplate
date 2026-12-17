@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import type { BillingCycle, PaidPlanId } from "../../shared/plans";
 import { type PlanId, plans, type Subscription } from "../db/schema/billing";
 
 export interface StripePriceEnv {
@@ -24,6 +25,31 @@ export function getPlanPriceMap(
 		business: [env.STRIPE_PRICE_BUSINESS, env.STRIPE_PRICE_BUSINESS_ANNUAL],
 		agency: [env.STRIPE_PRICE_AGENCY, env.STRIPE_PRICE_AGENCY_ANNUAL],
 	};
+}
+
+/** The Stripe price for a plan + cycle, or undefined if not configured. */
+export function getPlanPriceId(
+	env: StripePriceEnv,
+	planId: PaidPlanId,
+	billingCycle: BillingCycle,
+): string | undefined {
+	const [monthly, annual] = getPlanPriceMap(env)[planId];
+	return (billingCycle === "annual" ? annual : monthly)?.trim() || undefined;
+}
+
+/** Plan + cycle for a configured Stripe price (inverse of getPlanPriceId). */
+export function resolvePriceSelection(
+	env: StripePriceEnv,
+	priceId?: string | null,
+): { planId: PaidPlanId; billingCycle: BillingCycle } | undefined {
+	if (!priceId) return undefined;
+	for (const [planId, [monthly, annual]] of Object.entries(
+		getPlanPriceMap(env),
+	) as Array<[PaidPlanId, Array<string | undefined>]>) {
+		if (monthly === priceId) return { planId, billingCycle: "monthly" };
+		if (annual === priceId) return { planId, billingCycle: "annual" };
+	}
+	return undefined;
 }
 
 export function getAllowedPriceIds(env: StripePriceEnv): Set<string> {
@@ -110,6 +136,8 @@ export function getBillingService(secretKey: string) {
 			cancelUrl: string;
 			mode: "subscription" | "payment";
 			metadata?: Record<string, string>;
+			/** Pre-applied discount; otherwise the customer may enter a code. */
+			discount?: Stripe.Checkout.SessionCreateParams.Discount | null;
 		}) {
 			const lineItem: Stripe.Checkout.SessionCreateParams.LineItem =
 				params.priceId
@@ -129,8 +157,41 @@ export function getBillingService(secretKey: string) {
 				...(params.mode === "subscription" && params.metadata
 					? { subscription_data: { metadata: params.metadata } }
 					: {}),
-				allow_promotion_codes: true,
+				// Stripe rejects `discounts` together with `allow_promotion_codes`.
+				...(params.discount
+					? { discounts: [params.discount] }
+					: { allow_promotion_codes: true }),
 			});
+		},
+
+		/**
+		 * Resolve a customer-facing code to a checkout discount: an active
+		 * promotion code first, then a valid coupon id. Unknown codes resolve to
+		 * null so checkout still works (the customer can enter a code there).
+		 */
+		async resolveCheckoutDiscount(
+			code: string | null | undefined,
+		): Promise<Stripe.Checkout.SessionCreateParams.Discount | null> {
+			const trimmed = code?.trim();
+			if (!trimmed) return null;
+			try {
+				const promos = await stripe.promotionCodes.list({
+					code: trimmed,
+					active: true,
+					limit: 1,
+				});
+				const promo = promos.data[0];
+				if (promo) return { promotion_code: promo.id };
+			} catch (err) {
+				console.warn("[billing] promotion code lookup failed", err);
+			}
+			try {
+				const coupon = await stripe.coupons.retrieve(trimmed);
+				if (coupon.valid) return { coupon: coupon.id };
+			} catch {
+				// Not a coupon id either.
+			}
+			return null;
 		},
 
 		async getCheckoutSession(sessionId: string) {

@@ -1,18 +1,97 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import {
+	BILLING_CYCLES,
+	type PaidPlanId,
+	PLAN_CATALOG,
+	PLAN_IDS,
+} from "../../../shared/plans";
+import type { DBInstance } from "../../db";
 import * as authSchema from "../../db/schema/auth";
 import * as billingSchema from "../../db/schema/billing";
 import { protectedProcedure, router } from "../../lib/trpc";
+import type { AppEnv } from "../../lib/types";
 import {
-	getAllowedPriceIds,
 	getBillingService,
+	getPlanPriceId,
 	isEntitledSubscriptionStatus,
 	isLiveSubscriptionStatus,
+	resolvePriceSelection,
 } from "../../services/billing";
 import { applyCompletedCheckoutSession } from "../../services/billing-fulfillment";
 import { getBalance } from "../../services/credits";
+import {
+	applyPlanChange,
+	cancelScheduledPlanChange,
+	clearScheduledChange,
+	PlanChangeError,
+	previewPlanChange,
+	releaseSchedule,
+} from "../../services/plan-change";
+
+const PAID_PLAN_IDS = PLAN_IDS.filter(
+	(id): id is PaidPlanId => id !== "free",
+) as [PaidPlanId, ...PaidPlanId[]];
+
+const planSelectionInput = z.object({
+	plan: z.enum(PAID_PLAN_IDS),
+	billingCycle: z.enum(BILLING_CYCLES),
+});
+
+async function requireSubscription(ctx: {
+	db: DBInstance;
+	env: AppEnv;
+	session: { userId: string };
+}) {
+	if (!ctx.env.STRIPE_API_KEY) {
+		throw new TRPCError({
+			code: "PRECONDITION_FAILED",
+			message: "Stripe is not configured",
+		});
+	}
+	const sub = await ctx.db
+		.select()
+		.from(billingSchema.subscriptions)
+		.where(eq(billingSchema.subscriptions.userId, ctx.session.userId))
+		.get();
+	if (!sub?.stripeSubscriptionId || !isLiveSubscriptionStatus(sub.status)) {
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "No active subscription found",
+		});
+	}
+	return {
+		billing: getBillingService(ctx.env.STRIPE_API_KEY),
+		sub: { ...sub, stripeSubscriptionId: sub.stripeSubscriptionId },
+	};
+}
+
+async function withPlanChangeErrors<T>(run: () => Promise<T>): Promise<T> {
+	try {
+		return await run();
+	} catch (err) {
+		if (err instanceof PlanChangeError) {
+			throw new TRPCError({
+				code:
+					err.code === "PLAN_UNAVAILABLE" ? "PRECONDITION_FAILED" : "CONFLICT",
+				message: err.message,
+			});
+		}
+		throw err;
+	}
+}
+
+/** Only in-app dashboard paths; anything else returns to billing. */
+function safeReturnPath(value: string | undefined): string {
+	const fallback = "/dashboard/billing";
+	if (!value?.startsWith("/dashboard") || value.includes("//")) {
+		return fallback;
+	}
+	if (value.includes("\\") || /[?#\s]/.test(value)) return fallback;
+	return value;
+}
 
 async function getOrCreateStripeCustomer(
 	ctx: {
@@ -72,6 +151,12 @@ export const billingRouter = router({
 			currentPeriodEnd: sub?.currentPeriodEnd ?? null,
 			cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
 			stripeSubscriptionId: sub?.stripeSubscriptionId ?? null,
+			billingCycle:
+				resolvePriceSelection(ctx.env, sub?.stripePriceId)?.billingCycle ??
+				null,
+			scheduledPlan: sub?.scheduledPlan ?? null,
+			scheduledBillingCycle: sub?.scheduledBillingCycle ?? null,
+			scheduledChangeAt: sub?.scheduledChangeAt ?? null,
 		};
 	}),
 
@@ -99,8 +184,31 @@ export const billingRouter = router({
 			return rows;
 		}),
 
+	/** Plan catalog plus which billing cycles have a Stripe price configured. */
+	listPlans: protectedProcedure.query(({ ctx }) =>
+		PLAN_CATALOG.map((plan) => ({
+			...plan,
+			available:
+				plan.id === "free"
+					? { monthly: true, annual: true }
+					: {
+							monthly: Boolean(getPlanPriceId(ctx.env, plan.id, "monthly")),
+							annual: Boolean(getPlanPriceId(ctx.env, plan.id, "annual")),
+						},
+		})),
+	),
+
 	createCheckoutSession: protectedProcedure
-		.input(z.object({ priceId: z.string().min(1) }))
+		.input(
+			z.object({
+				plan: z.enum(PAID_PLAN_IDS),
+				billingCycle: z.enum(BILLING_CYCLES),
+				// Optional marketing code (?promo=) applied up front.
+				promotionCode: z.string().trim().max(64).optional(),
+				// In-app path to come back to after checkout.
+				returnTo: z.string().max(200).optional(),
+			}),
+		)
 		.mutation(async ({ ctx, input }) => {
 			if (!ctx.env.STRIPE_API_KEY) {
 				throw new TRPCError({
@@ -109,14 +217,13 @@ export const billingRouter = router({
 				});
 			}
 
-			// Only allow prices we actually sell. Without this, a caller could pass
-			// any Stripe price id (hidden/test/discounted) and the webhook would
-			// happily activate a plan for it.
-			const allowedPriceIds = getAllowedPriceIds(ctx.env);
-			if (!allowedPriceIds.has(input.priceId)) {
+			// The server owns plan -> price resolution, so callers can't pass an
+			// arbitrary (hidden/test/discounted) Stripe price id.
+			const priceId = getPlanPriceId(ctx.env, input.plan, input.billingCycle);
+			if (!priceId) {
 				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "Unknown plan price",
+					code: "PRECONDITION_FAILED",
+					message: "This plan is not available for purchase",
 				});
 			}
 
@@ -133,7 +240,7 @@ export const billingRouter = router({
 				throw new TRPCError({
 					code: "CONFLICT",
 					message:
-						"You already have an active subscription. Use the billing portal to change plans.",
+						"You already have a subscription. Change plans from the billing page instead.",
 				});
 			}
 
@@ -142,18 +249,42 @@ export const billingRouter = router({
 				sub?.stripeCustomerId,
 			);
 			const billing = getBillingService(ctx.env.STRIPE_API_KEY);
+			const discount = await billing.resolveCheckoutDiscount(
+				input.promotionCode,
+			);
 			const origin = ctx.env.APP_URL ?? "http://localhost:5173";
+			const returnPath = safeReturnPath(input.returnTo);
 			const session = await billing.createCheckoutSession({
 				customerId,
-				priceId: input.priceId,
+				priceId,
 				mode: "subscription",
-				successUrl: `${origin}/dashboard/billing?success=1&session_id={CHECKOUT_SESSION_ID}`,
-				cancelUrl: `${origin}/dashboard/billing?canceled=1`,
-				metadata: { userId: ctx.session.userId, kind: "subscription" },
+				successUrl: `${origin}${returnPath}?success=1&session_id={CHECKOUT_SESSION_ID}`,
+				cancelUrl: `${origin}${returnPath}?canceled=1`,
+				metadata: {
+					userId: ctx.session.userId,
+					kind: "subscription",
+					plan: input.plan,
+					billingCycle: input.billingCycle,
+				},
+				discount,
 			});
 
-			return { url: session.url };
+			return { url: session.url, discountApplied: discount !== null };
 		}),
+
+	listCreditPackages: protectedProcedure.query(({ ctx }) =>
+		ctx.db
+			.select({
+				id: billingSchema.creditPackages.id,
+				name: billingSchema.creditPackages.name,
+				credits: billingSchema.creditPackages.credits,
+				priceInCents: billingSchema.creditPackages.priceInCents,
+			})
+			.from(billingSchema.creditPackages)
+			.where(eq(billingSchema.creditPackages.isActive, true))
+			.orderBy(asc(billingSchema.creditPackages.displayOrder))
+			.all(),
+	),
 
 	createCreditCheckoutSession: protectedProcedure
 		.input(z.object({ packageId: z.string().min(1) }))
@@ -331,12 +462,64 @@ export const billingRouter = router({
 			});
 		}
 
+		// A pending downgrade schedule would otherwise keep the subscription
+		// alive past the cancellation.
+		await releaseSchedule(billing, sub.stripeScheduleId);
+		await clearScheduledChange(ctx.db, ctx.session.userId);
 		await billing.cancelSubscription(sub.stripeSubscriptionId);
 		await ctx.db
 			.update(billingSchema.subscriptions)
 			.set({ cancelAtPeriodEnd: true, updatedAt: new Date() })
 			.where(eq(billingSchema.subscriptions.userId, ctx.session.userId));
 
+		return { success: true };
+	}),
+
+	/** Undo a pending cancellation (cancel_at_period_end). */
+	reactivateSubscription: protectedProcedure.mutation(async ({ ctx }) => {
+		const { billing, sub } = await requireSubscription(ctx);
+		await billing.reactivateSubscription(sub.stripeSubscriptionId);
+		await ctx.db
+			.update(billingSchema.subscriptions)
+			.set({ cancelAtPeriodEnd: false, updatedAt: new Date() })
+			.where(eq(billingSchema.subscriptions.userId, ctx.session.userId));
+		return { success: true };
+	}),
+
+	previewPlanChange: protectedProcedure
+		.input(planSelectionInput)
+		.query(async ({ ctx, input }) => {
+			const { billing, sub } = await requireSubscription(ctx);
+			return withPlanChangeErrors(() =>
+				previewPlanChange({
+					db: ctx.db,
+					env: ctx.env,
+					billing,
+					sub,
+					target: { plan: input.plan, billingCycle: input.billingCycle },
+				}),
+			);
+		}),
+
+	changePlan: protectedProcedure
+		.input(planSelectionInput)
+		.mutation(async ({ ctx, input }) => {
+			const { billing, sub } = await requireSubscription(ctx);
+			return withPlanChangeErrors(() =>
+				applyPlanChange({
+					db: ctx.db,
+					env: ctx.env,
+					billing,
+					sub,
+					target: { plan: input.plan, billingCycle: input.billingCycle },
+				}),
+			);
+		}),
+
+	/** Keep the current plan instead of the scheduled downgrade. */
+	cancelScheduledChange: protectedProcedure.mutation(async ({ ctx }) => {
+		const { billing, sub } = await requireSubscription(ctx);
+		await cancelScheduledPlanChange({ db: ctx.db, billing, sub });
 		return { success: true };
 	}),
 });

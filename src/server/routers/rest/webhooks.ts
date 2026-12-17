@@ -44,6 +44,13 @@ import { getUserLocale } from "../../services/user-locale";
 export const STRIPE_QUEUE_MAX_RETRIES = 5;
 export const STRIPE_RETRY_DELAY_SECONDS = 60;
 
+const NO_SCHEDULED_CHANGE = {
+	scheduledPlan: null,
+	scheduledBillingCycle: null,
+	scheduledChangeAt: null,
+	stripeScheduleId: null,
+} as const;
+
 export type StripeEventLike = {
 	id: string;
 	type: string;
@@ -287,6 +294,9 @@ export async function processStripeWebhookEvent(params: {
 						...(matchedPlan ? { plan: matchedPlan.id } : {}),
 						...(priceId ? { stripePriceId: priceId } : {}),
 						cancelAtPeriodEnd: subscription.cancel_at_period_end ?? false,
+						// No schedule on the Stripe side means a scheduled downgrade
+						// was applied (schedule released) or undone elsewhere.
+						...(subscription.schedule ? {} : NO_SCHEDULED_CHANGE),
 						...(period.start ? { currentPeriodStart: period.start } : {}),
 						...(period.end ? { currentPeriodEnd: period.end } : {}),
 						lastStripeEventCreated: eventCreated,
@@ -354,6 +364,7 @@ export async function processStripeWebhookEvent(params: {
 						stripeSubscriptionId: null,
 						stripePriceId: null,
 						cancelAtPeriodEnd: false,
+						...NO_SCHEDULED_CHANGE,
 						lastStripeEventCreated: eventCreated,
 						updatedAt: new Date(),
 					})

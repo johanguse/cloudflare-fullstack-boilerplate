@@ -183,14 +183,12 @@
 		"mostPopular": "Most popular",
 		"currentPlan": "Current plan",
 		"upgrade": "Upgrade",
-		"downgrade": "Downgrade via portal",
 		"footer": "Cancel anytime. No credit card required for Free.",
 		"perMonth": "/month",
 		"noCheckoutUrl": "No checkout URL returned",
-		"priceNotConfigured": "Stripe Price ID not configured. Set VITE_STRIPE_PRICE_* in .env.",
 		"failedToStartCheckout": "Failed to start checkout",
-		"stripeNotConfigured": "Stripe is not configured. Set VITE_STRIPE_PRICE_STARTER, VITE_STRIPE_PRICE_PROFESSIONAL, and VITE_STRIPE_PRICE_BUSINESS in your .env to enable paid plans.",
-		"notConfigured": "Not configured"
+		"stripeNotConfigured": "Paid plans aren't configured yet. Set the STRIPE_PRICE_* variables on the server to enable them.",
+		"notConfigured": "Not available"
 	},
 	"history": {
 		"title": "Credit history",

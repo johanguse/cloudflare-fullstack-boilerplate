@@ -3,6 +3,7 @@ import { AuthShell } from "@client/components/auth/AuthShell";
 import { AuthCard } from "@client/components/auth/AuthSurface";
 import { EmailCodeSignIn } from "@client/components/auth/EmailCodeSignIn";
 import { SocialLogin } from "@client/components/auth/SocialLogin";
+import { PromoCodeBadge } from "@client/components/billing/PromoCodeBadge";
 import { Button } from "@client/components/ui/button";
 import {
 	CardContent,
@@ -116,6 +117,7 @@ function LoginPage() {
 				</CardHeader>
 
 				<CardContent className="space-y-4">
+					<PromoCodeBadge />
 					<SocialLogin redirectTo={destination} />
 
 					{mode === "code" ? (

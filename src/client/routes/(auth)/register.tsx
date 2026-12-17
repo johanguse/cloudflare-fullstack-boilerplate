@@ -6,6 +6,7 @@ import {
 	passwordMeetsPolicy,
 } from "@client/components/auth/PasswordStrength";
 import { SocialLogin } from "@client/components/auth/SocialLogin";
+import { PromoCodeBadge } from "@client/components/billing/PromoCodeBadge";
 import { Button } from "@client/components/ui/button";
 import {
 	CardContent,
@@ -165,6 +166,7 @@ function RegisterPage() {
 				</CardHeader>
 
 				<CardContent className="space-y-4">
+					<PromoCodeBadge />
 					{referred && (
 						<div className="flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
 							<Gift className="size-4 shrink-0 text-primary" />

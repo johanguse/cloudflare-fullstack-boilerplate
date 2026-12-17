@@ -1,3 +1,7 @@
+import { CancelSubscriptionDialog } from "@client/components/billing/CancelSubscriptionDialog";
+import { CreditPackages } from "@client/components/billing/CreditPackages";
+import { SubscriptionChangeNotice } from "@client/components/billing/SubscriptionNotices";
+import { Alert, AlertDescription } from "@client/components/ui/alert";
 import { Badge } from "@client/components/ui/badge";
 import { Button } from "@client/components/ui/button";
 import {
@@ -17,8 +21,10 @@ import {
 	TableHeader,
 	TableRow,
 } from "@client/components/ui/table";
+import { useCheckoutReturn } from "@client/hooks/use-checkout-return";
 import { formatDate } from "@client/lib/formatters";
 import { trpc } from "@client/lib/trpc-client";
+import { getPlan } from "@shared/plans";
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import {
 	AlertCircle,
@@ -31,7 +37,7 @@ import {
 	ReceiptText,
 	Zap,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -46,13 +52,6 @@ export const Route = createFileRoute("/(protected)/dashboard/billing/")({
 	validateSearch: billingSearchSchema,
 	component: BillingPage,
 });
-
-const PLANS = [
-	{ id: "free", name: "Free", price: "$0", credits: 50 },
-	{ id: "starter", name: "Starter", price: "$4.99", credits: 200 },
-	{ id: "professional", name: "Professional", price: "$12.99", credits: 600 },
-	{ id: "business", name: "Business", price: "$29.99", credits: 1500 },
-] as const;
 
 const statusVariant: Record<
 	string,
@@ -82,33 +81,17 @@ function BillingPage() {
 	} = useSearch({
 		from: "/(protected)/dashboard/billing/",
 	});
-	const handledReturnRef = useRef(false);
-	const subQuery = trpc.billing.getSubscription.useQuery();
-	const historyQuery = trpc.billing.getHistory.useQuery({
-		limit: 5,
-		offset: 0,
+	const checkoutReturn = useCheckoutReturn({ success, canceled, sessionId });
+	const [cancelOpen, setCancelOpen] = useState(false);
+	// Poll briefly after checkout until webhooks converge; always refetch on
+	// mount so plan changes made in Stripe show up.
+	const subQuery = trpc.billing.getSubscription.useQuery(undefined, {
+		refetchOnMount: "always",
+		refetchInterval: checkoutReturn.refetchInterval,
 	});
-	const verifyCheckoutMutation = trpc.billing.verifyCheckoutSession.useMutation(
-		{
-			onSuccess: () => {
-				toast.success(
-					t(
-						"billing.activated",
-						"Subscription activated! Welcome to your plan.",
-					),
-				);
-				void subQuery.refetch();
-				void historyQuery.refetch();
-			},
-			onError: () => {
-				toast.error(
-					t(
-						"billing.verifyFailed",
-						"Payment completed, but we could not refresh your plan yet. Please reload shortly.",
-					),
-				);
-			},
-		},
+	const historyQuery = trpc.billing.getHistory.useQuery(
+		{ limit: 5, offset: 0 },
+		{ refetchInterval: checkoutReturn.refetchInterval },
 	);
 	const portalMutation = trpc.billing.getPortalUrl.useMutation({
 		onSuccess: ({ url }) => {
@@ -121,41 +104,8 @@ function BillingPage() {
 			),
 	});
 
-	useEffect(() => {
-		if (handledReturnRef.current) return;
-		if (!success && !canceled) return;
-		handledReturnRef.current = true;
-
-		if (success) {
-			if (sessionId) {
-				verifyCheckoutMutation.mutate({ sessionId });
-			} else {
-				toast.success(
-					t(
-						"billing.activated",
-						"Subscription activated! Welcome to your plan.",
-					),
-				);
-			}
-		} else if (canceled) {
-			toast.info(t("billing.canceled", "Checkout was canceled."));
-		}
-
-		// Strip checkout return params so page reloads do not repeat verification.
-		const url = new URL(window.location.href);
-		url.searchParams.delete("success");
-		url.searchParams.delete("canceled");
-		url.searchParams.delete("session_id");
-		window.history.replaceState(
-			{},
-			"",
-			`${url.pathname}${url.search}${url.hash}`,
-		);
-	}, [success, canceled, sessionId, t, verifyCheckoutMutation]);
-
 	const sub = subQuery.data;
-	const currentPlanIdx = PLANS.findIndex((p) => p.id === (sub?.plan ?? "free"));
-	const maxCredits = PLANS[currentPlanIdx]?.credits ?? 50;
+	const maxCredits = getPlan(sub?.entitled ? sub.plan : "free").creditsPerMonth;
 	const creditPct = Math.min(
 		((sub?.creditBalance ?? 0) / maxCredits) * 100,
 		100,
@@ -175,6 +125,18 @@ function BillingPage() {
 			<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
 				{/* Main column */}
 				<div className="col-span-1 flex flex-col gap-5 xl:col-span-2">
+					{checkoutReturn.isActivating && (
+						<Alert>
+							<Loader2 className="animate-spin" aria-hidden="true" />
+							<AlertDescription>
+								{t(
+									"billing.activating",
+									"Payment received. Activating your purchase…",
+								)}
+							</AlertDescription>
+						</Alert>
+					)}
+					<SubscriptionChangeNotice />
 					{/* Plan card */}
 					<Card>
 						<CardContent className="p-5">
@@ -210,6 +172,25 @@ function BillingPage() {
 											</p>
 										</div>
 										<div className="flex gap-2">
+											{sub?.stripeSubscriptionId && (
+												<Button
+													variant="outline"
+													size="sm"
+													nativeButton={false}
+													render={<Link to="/dashboard/billing/upgrade" />}
+												>
+													{t("billing.changePlan", "Change plan")}
+												</Button>
+											)}
+											{sub?.stripeSubscriptionId && !sub.cancelAtPeriodEnd && (
+												<Button
+													variant="ghost"
+													size="sm"
+													onClick={() => setCancelOpen(true)}
+												>
+													{t("billing.cancel.action", "Cancel")}
+												</Button>
+											)}
 											{sub?.stripeSubscriptionId ? (
 												<Button
 													variant="outline"
@@ -230,9 +211,8 @@ function BillingPage() {
 											) : (
 												<Button
 													size="sm"
-													onClick={() => {
-														window.location.href = "/dashboard/billing/upgrade";
-													}}
+													nativeButton={false}
+													render={<Link to="/dashboard/billing/upgrade" />}
 												>
 													<Zap className="mr-1.5 size-3.5" />
 													{t("billing.upgradePlan", "Upgrade plan")}
@@ -283,19 +263,12 @@ function BillingPage() {
 										</span>
 										<Progress value={creditPct} className="h-1.5" />
 									</div>
-
-									{sub?.cancelAtPeriodEnd && (
-										<p className="text-xs text-destructive">
-											{t(
-												"billing.cancelsAtEnd",
-												"Your subscription will be canceled at the end of the billing period.",
-											)}
-										</p>
-									)}
 								</div>
 							)}
 						</CardContent>
 					</Card>
+
+					<CreditPackages />
 
 					{/* Transaction history */}
 					<Card>
@@ -435,7 +408,7 @@ function BillingPage() {
 								)}
 								description={t(
 									"billing.sidebar.creditsDesc",
-									"Credits are consumed as you use the service. Top up anytime by upgrading your plan.",
+									"Credits are consumed as you use the service. Top up anytime with a credit pack or a bigger plan.",
 								)}
 								href="/dashboard/billing/upgrade"
 							/>
@@ -456,6 +429,11 @@ function BillingPage() {
 					</Card>
 				</div>
 			</div>
+			<CancelSubscriptionDialog
+				open={cancelOpen}
+				onOpenChange={setCancelOpen}
+				periodEnd={sub?.currentPeriodEnd ?? null}
+			/>
 		</div>
 	);
 }

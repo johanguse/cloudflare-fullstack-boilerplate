@@ -1,5 +1,6 @@
 import { GeneralError } from "@client/components/errors/GeneralError";
 import { NotFoundError } from "@client/components/errors/NotFoundError";
+import { captureMarketingParams } from "@client/lib/billing/marketing-params";
 import { setUnauthorizedHandler } from "@client/lib/trpc-client";
 import * as Sentry from "@sentry/react";
 import { getSentryDataCollection } from "@shared/sentry";
@@ -41,6 +42,9 @@ if (posthogKey) {
 		capture_pageview: "history_change",
 	});
 }
+
+// Keep ?plan= / ?promo= from marketing links across sign-up and OAuth.
+captureMarketingParams();
 
 // After a deploy, the previous build's hashed chunks no longer exist; a stale
 // tab's lazy import then fails. Reload once to pick up the new build. The time

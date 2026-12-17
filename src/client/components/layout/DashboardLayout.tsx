@@ -1,3 +1,4 @@
+import { PastDueBanner } from "@client/components/billing/SubscriptionNotices";
 import { OnboardingTour } from "@client/components/onboarding/OnboardingTour";
 import { SidebarInset, SidebarProvider } from "@client/components/ui/sidebar";
 import { getCookie } from "@client/lib/cookies";
@@ -32,6 +33,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 				<AppSidebar />
 				<SidebarInset className="flex h-svh flex-col overflow-hidden bg-background">
 					<AppHeader />
+					<PastDueBanner />
 					<main
 						id="main-content"
 						tabIndex={-1}

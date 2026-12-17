@@ -183,14 +183,12 @@
 		"mostPopular": "Más popular",
 		"currentPlan": "Plan actual",
 		"upgrade": "Mejorar",
-		"downgrade": "Degradar vía portal",
 		"footer": "Cancela cuando quieras. No se requiere tarjeta de crédito para el plan Free.",
 		"perMonth": "/mes",
 		"noCheckoutUrl": "No se devolvió URL de pago",
-		"priceNotConfigured": "ID de precio de Stripe no configurado. Establece VITE_STRIPE_PRICE_* en .env.",
 		"failedToStartCheckout": "Error al iniciar el pago",
-		"stripeNotConfigured": "Stripe no está configurado. Establece VITE_STRIPE_PRICE_STARTER, VITE_STRIPE_PRICE_PROFESSIONAL y VITE_STRIPE_PRICE_BUSINESS en tu .env para habilitar los planes de pago.",
-		"notConfigured": "No configurado"
+		"stripeNotConfigured": "Los planes de pago aún no están configurados. Define las variables STRIPE_PRICE_* en el servidor para habilitarlos.",
+		"notConfigured": "No disponible"
 	},
 	"history": {
 		"title": "Historial de créditos",

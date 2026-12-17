@@ -1,6 +1,8 @@
 import {
 	getBillingService,
+	getPlanPriceId,
 	mapStripeSubscriptionStatus,
+	resolvePriceSelection,
 } from "@server/services/billing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -192,5 +194,90 @@ describe("Stripe v23 webhook verification in Workers", () => {
 		await expect(
 			billing.constructWebhookEvent(payload, expired, WEBHOOK_SECRET),
 		).rejects.toThrow();
+	});
+});
+
+describe("plan price resolution and checkout discounts", () => {
+	const env = {
+		STRIPE_PRICE_STARTER: "price_starter_m",
+		STRIPE_PRICE_STARTER_ANNUAL: " price_starter_y ",
+		STRIPE_PRICE_PROFESSIONAL: "",
+	};
+
+	it("resolves plan + cycle to a configured price and back", () => {
+		expect(getPlanPriceId(env, "starter", "monthly")).toBe("price_starter_m");
+		expect(getPlanPriceId(env, "starter", "annual")).toBe("price_starter_y");
+		expect(getPlanPriceId(env, "professional", "monthly")).toBeUndefined();
+		expect(resolvePriceSelection(env, "price_starter_m")).toEqual({
+			planId: "starter",
+			billingCycle: "monthly",
+		});
+		expect(resolvePriceSelection(env, "price_unknown")).toBeUndefined();
+	});
+
+	it("prefers an active promotion code, then a coupon, else null", async () => {
+		// The Stripe client binds fetch at construction: stub first.
+		const billing = () => getBillingService("local-fixture-key");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: RequestInfo | URL) =>
+				String(url).includes("/v1/promotion_codes")
+					? Response.json({ object: "list", data: [{ id: "promo_1" }] })
+					: Response.json({}),
+			),
+		);
+		expect(await billing().resolveCheckoutDiscount(" SAVE20 ")).toEqual({
+			promotion_code: "promo_1",
+		});
+
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: RequestInfo | URL) =>
+				String(url).includes("/v1/promotion_codes")
+					? Response.json({ object: "list", data: [] })
+					: Response.json({ id: "COUPON1", object: "coupon", valid: true }),
+			),
+		);
+		expect(await billing().resolveCheckoutDiscount("COUPON1")).toEqual({
+			coupon: "COUPON1",
+		});
+
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: RequestInfo | URL) =>
+				String(url).includes("/v1/promotion_codes")
+					? Response.json({ object: "list", data: [] })
+					: Response.json(
+							{
+								error: {
+									type: "invalid_request_error",
+									code: "resource_missing",
+								},
+							},
+							{ status: 404 },
+						),
+			),
+		);
+		expect(await billing().resolveCheckoutDiscount("NOPE")).toBeNull();
+		expect(await billing().resolveCheckoutDiscount("  ")).toBeNull();
+	});
+
+	it("sends discounts instead of allow_promotion_codes when pre-applied", async () => {
+		const fetch = mockStripeResponse({
+			id: "cs_disc",
+			object: "checkout.session",
+			url: "https://checkout.example.com/cs_disc",
+		});
+		await getBillingService("local-fixture-key").createCheckoutSession({
+			customerId: "cus_local",
+			priceId: "price_local",
+			mode: "subscription",
+			successUrl: "https://example.com/billing?success=1",
+			cancelUrl: "https://example.com/billing?canceled=1",
+			discount: { promotion_code: "promo_1" },
+		});
+		const params = new URLSearchParams(String(fetch.mock.calls[0][1]?.body));
+		expect(params.get("discounts[0][promotion_code]")).toBe("promo_1");
+		expect(params.get("allow_promotion_codes")).toBeNull();
 	});
 });

@@ -1,3 +1,6 @@
+import { ChangePlanDialog } from "@client/components/billing/ChangePlanDialog";
+import { PromoCodeBadge } from "@client/components/billing/PromoCodeBadge";
+import { SubscriptionChangeNotice } from "@client/components/billing/SubscriptionNotices";
 import { Alert, AlertDescription } from "@client/components/ui/alert";
 import { Badge } from "@client/components/ui/badge";
 import { Button } from "@client/components/ui/button";
@@ -10,16 +13,31 @@ import {
 	CardTitle,
 } from "@client/components/ui/card";
 import { Label } from "@client/components/ui/label";
+import { Skeleton } from "@client/components/ui/skeleton";
 import { Switch } from "@client/components/ui/switch";
 import {
 	Table,
 	TableBody,
 	TableCell,
+	TableHead,
+	TableHeader,
 	TableRow,
 } from "@client/components/ui/table";
+import {
+	getStoredPlanSelection,
+	getStoredPromoCode,
+} from "@client/lib/billing/marketing-params";
 import { formatNumber } from "@client/lib/formatters";
 import { trpc } from "@client/lib/trpc-client";
 import { cn } from "@client/lib/utils";
+import { classifyPlanChange } from "@shared/plan-change";
+import {
+	type BillingCycle,
+	maxYearlySavingPercent,
+	type PaidPlanId,
+	type PlanId,
+	yearlySavingPercent,
+} from "@shared/plans";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, Check, Loader2, Zap } from "lucide-react";
 import { useState } from "react";
@@ -30,202 +48,136 @@ export const Route = createFileRoute("/(protected)/dashboard/billing/upgrade")({
 	component: UpgradePage,
 });
 
-interface Plan {
-	id: string;
-	name: string;
-	description: string;
-	monthlyPrice: string;
-	annualPrice: string;
-	credits: number;
-	popular?: boolean;
-	websites: string;
-	updateFrequency: string;
-	support: string;
-	apiAccess: boolean;
-	teamManagement: boolean;
-	features: string[];
-	monthlyStripePriceId: string;
-	annualStripePriceId: string;
-}
-
-type BillingCycle = "monthly" | "annual";
-
-const PLANS: Plan[] = [
-	{
-		id: "free",
-		name: "Free",
-		description: "Essential features to get started",
-		monthlyPrice: "$0",
-		annualPrice: "$0",
-		credits: 50,
-		websites: "1",
-		updateFrequency: "Manual only",
-		support: "Community",
-		apiAccess: false,
-		teamManagement: false,
-		features: [
-			"50 credits/month",
-			"1 website",
-			"Manual regeneration only",
-			"Community support",
-		],
-		monthlyStripePriceId: "",
-		annualStripePriceId: "",
-	},
-	{
-		id: "starter",
-		name: "Starter",
-		description: "Simple tools for small projects",
-		monthlyPrice: "$4.99",
-		annualPrice: "$3.99",
-		credits: 200,
-		websites: "3",
-		updateFrequency: "Weekly",
-		support: "Email",
-		apiAccess: false,
-		teamManagement: false,
-		features: [
-			"200 credits/month",
-			"3 websites",
-			"Weekly auto-updates",
-			"Email support",
-		],
-		monthlyStripePriceId: import.meta.env.VITE_STRIPE_PRICE_STARTER ?? "",
-		annualStripePriceId: import.meta.env.VITE_STRIPE_PRICE_STARTER_ANNUAL ?? "",
-	},
-	{
-		id: "professional",
-		name: "Professional",
-		description: "Advanced tools for growing teams",
-		monthlyPrice: "$12.99",
-		annualPrice: "$9.99",
-		credits: 600,
-		popular: true,
-		websites: "10",
-		updateFrequency: "Daily",
-		support: "Priority",
-		apiAccess: true,
-		teamManagement: false,
-		features: [
-			"600 credits/month",
-			"10 websites",
-			"Daily auto-updates",
-			"Priority support",
-			"API access",
-		],
-		monthlyStripePriceId: import.meta.env.VITE_STRIPE_PRICE_PROFESSIONAL ?? "",
-		annualStripePriceId:
-			import.meta.env.VITE_STRIPE_PRICE_PROFESSIONAL_ANNUAL ?? "",
-	},
-	{
-		id: "business",
-		name: "Business",
-		description: "Higher limits for business operations",
-		monthlyPrice: "$29.99",
-		annualPrice: "$24.99",
-		credits: 1500,
-		websites: "25",
-		updateFrequency: "Hourly",
-		support: "Dedicated",
-		apiAccess: true,
-		teamManagement: true,
-		features: [
-			"1,500 credits/month",
-			"25 websites",
-			"Hourly auto-updates",
-			"Dedicated support",
-			"Team management",
-		],
-		monthlyStripePriceId: import.meta.env.VITE_STRIPE_PRICE_BUSINESS ?? "",
-		annualStripePriceId:
-			import.meta.env.VITE_STRIPE_PRICE_BUSINESS_ANNUAL ?? "",
-	},
-	{
-		id: "agency",
-		name: "Agency",
-		description: "Maximum scale for agencies and resellers",
-		monthlyPrice: "$69.99",
-		annualPrice: "$58.99",
-		credits: 4000,
-		websites: "Unlimited",
-		updateFrequency: "Real-time",
-		support: "Dedicated + SLA",
-		apiAccess: true,
-		teamManagement: true,
-		features: [
-			"4,000 credits/month",
-			"Unlimited websites",
-			"Real-time auto-updates",
-			"Dedicated support + SLA",
-			"Team management",
-		],
-		monthlyStripePriceId: import.meta.env.VITE_STRIPE_PRICE_AGENCY ?? "",
-		annualStripePriceId: import.meta.env.VITE_STRIPE_PRICE_AGENCY_ANNUAL ?? "",
-	},
-];
-
-const PLAN_ORDER = ["free", "starter", "professional", "business", "agency"];
-
-const stripeUnconfigured = PLANS.filter((p) => p.id !== "free").every(
-	(p) => !p.monthlyStripePriceId && !p.annualStripePriceId,
-);
-
-const getPlanPrice = (plan: Plan, billingCycle: BillingCycle) =>
-	billingCycle === "annual" ? plan.annualPrice : plan.monthlyPrice;
-
-const getPlanStripePriceId = (plan: Plan, billingCycle: BillingCycle) =>
-	billingCycle === "annual"
-		? plan.annualStripePriceId
-		: plan.monthlyStripePriceId;
+const usd = (cents: number) =>
+	new Intl.NumberFormat(undefined, {
+		style: "currency",
+		currency: "USD",
+		minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+	}).format(cents / 100);
 
 function UpgradePage() {
 	const { t } = useTranslation();
-	const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
+	// A plan chosen on a marketing link (?plan=&billing=) preselects the view.
+	const [initialSelection] = useState(() => getStoredPlanSelection());
+	const [billingCycle, setBillingCycle] = useState<BillingCycle>(
+		initialSelection?.billingCycle ?? "monthly",
+	);
+	const [changeTarget, setChangeTarget] = useState<{
+		plan: PaidPlanId;
+		billingCycle: BillingCycle;
+	} | null>(null);
+	const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
+	const plansQuery = trpc.billing.listPlans.useQuery();
 	const subQuery = trpc.billing.getSubscription.useQuery();
-	const checkoutMutation = trpc.billing.createCheckoutSession.useMutation({
+	const checkout = trpc.billing.createCheckoutSession.useMutation({
 		onSuccess: ({ url }) => {
 			if (url) window.location.href = url;
 			else toast.error(t("upgrade.noCheckoutUrl", "No checkout URL returned"));
 		},
-		onError: (err) =>
+		onError: (err) => {
+			setPendingPlan(null);
 			toast.error(
 				err.message ??
 					t("upgrade.failedToStartCheckout", "Failed to start checkout"),
-			),
+			);
+		},
 	});
 
-	const currentPlan = subQuery.data?.plan ?? "free";
-	const currentPlanIdx = PLAN_ORDER.includes(currentPlan)
-		? PLAN_ORDER.indexOf(currentPlan)
-		: PLAN_ORDER.length;
+	const plans = plansQuery.data ?? [];
+	const sub = subQuery.data;
+	const subscribed = Boolean(sub?.stripeSubscriptionId && sub.plan !== "free");
+	const currentPlan: PlanId = sub?.entitled ? sub.plan : "free";
+	const currentCycle: BillingCycle = sub?.billingCycle ?? "monthly";
+	const anyPaidAvailable = plans.some(
+		(p) => p.id !== "free" && (p.available.monthly || p.available.annual),
+	);
+	const savingPercent = maxYearlySavingPercent();
 
-	const handleUpgrade = (plan: Plan) => {
-		const stripePriceId = getPlanStripePriceId(plan, billingCycle);
-
-		if (!stripePriceId) {
-			toast.error(
-				t(
-					"upgrade.priceNotConfigured",
-					"Stripe Price ID not configured. Set VITE_STRIPE_PRICE_* in .env.",
-				),
-			);
-			return;
+	const actionFor = (planId: PlanId) => {
+		const plan = plans.find((p) => p.id === planId);
+		const available = plan?.available[billingCycle] ?? false;
+		const isCurrent =
+			planId === currentPlan &&
+			(planId === "free" || !subscribed || currentCycle === billingCycle);
+		if (isCurrent) return { kind: "current" as const };
+		if (planId === "free") {
+			return { kind: subscribed ? ("cancel" as const) : ("none" as const) };
 		}
-		checkoutMutation.mutate({ priceId: stripePriceId });
+		if (!available) return { kind: "unavailable" as const };
+		if (!subscribed) return { kind: "checkout" as const };
+		const change = classifyPlanChange(
+			{ plan: currentPlan, billingCycle: currentCycle },
+			{ plan: planId, billingCycle },
+		);
+		return {
+			kind:
+				change === "downgrade" ? ("downgrade" as const) : ("upgrade" as const),
+		};
 	};
 
-	const getPlanActionState = (plan: Plan) => {
-		const isCurrent = currentPlan === plan.id;
-		const planIdx = PLAN_ORDER.indexOf(plan.id);
-		const isDowngrade = planIdx < currentPlanIdx;
-		const isPaid = plan.id !== "free";
-		const stripePriceId = getPlanStripePriceId(plan, billingCycle);
-		const isDisabled =
-			isPaid && !stripePriceId
-				? true
-				: checkoutMutation.isPending || isDowngrade;
+	const choose = (planId: PlanId) => {
+		if (planId === "free") return;
+		const action = actionFor(planId);
+		if (action.kind === "checkout") {
+			setPendingPlan(planId);
+			checkout.mutate({
+				plan: planId,
+				billingCycle,
+				promotionCode: getStoredPromoCode() ?? undefined,
+				returnTo: "/dashboard/billing",
+			});
+		} else if (action.kind === "upgrade" || action.kind === "downgrade") {
+			setChangeTarget({ plan: planId, billingCycle });
+		}
+	};
 
-		return { isCurrent, isDowngrade, isPaid, isDisabled };
+	const buttonLabel = (planId: PlanId) => {
+		const action = actionFor(planId);
+		switch (action.kind) {
+			case "current":
+				return t("upgrade.currentPlan", "Current plan");
+			case "unavailable":
+				return t("upgrade.notConfigured", "Not available");
+			case "downgrade":
+				return t("upgrade.switchDown", "Switch plan");
+			case "cancel":
+				return t("upgrade.cancelFromBilling", "Cancel from Billing");
+			case "none":
+				return t("upgrade.free", "Free forever");
+			default:
+				return subscribed
+					? t("upgrade.switchUp", "Upgrade")
+					: t("upgrade.upgrade", "Get started");
+		}
+	};
+
+	const renderAction = (
+		planId: PlanId,
+		popular: boolean | undefined,
+		size?: "sm",
+	) => {
+		const action = actionFor(planId);
+		const disabled =
+			action.kind === "current" ||
+			action.kind === "unavailable" ||
+			action.kind === "none" ||
+			action.kind === "cancel" ||
+			checkout.isPending;
+		return (
+			<Button
+				size={size}
+				className="w-full"
+				variant={popular && !disabled ? "default" : "outline"}
+				disabled={disabled}
+				aria-busy={pendingPlan === planId}
+				onClick={() => choose(planId)}
+			>
+				{pendingPlan === planId && (
+					<Loader2 className="size-3.5 animate-spin" />
+				)}
+				{buttonLabel(planId)}
+			</Button>
+		);
 	};
 
 	return (
@@ -242,13 +194,16 @@ function UpgradePage() {
 				</p>
 			</div>
 
-			{stripeUnconfigured && (
+			<SubscriptionChangeNotice />
+			{!subscribed && <PromoCodeBadge />}
+
+			{plansQuery.isSuccess && !anyPaidAvailable && (
 				<Alert>
 					<AlertTriangle className="size-4" />
 					<AlertDescription>
 						{t(
 							"upgrade.stripeNotConfigured",
-							"Stripe is not configured. Set VITE_STRIPE_PRICE_STARTER, VITE_STRIPE_PRICE_PROFESSIONAL, and VITE_STRIPE_PRICE_BUSINESS in your .env to enable paid plans.",
+							"Paid plans aren't configured yet. Set the STRIPE_PRICE_* variables on the server to enable them.",
 						)}
 					</AlertDescription>
 				</Alert>
@@ -259,83 +214,144 @@ function UpgradePage() {
 					id="cards-annual-billing"
 					billingCycle={billingCycle}
 					setBillingCycle={setBillingCycle}
+					savingPercent={savingPercent}
 				/>
 			</div>
 
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-				{PLANS.map((plan) => {
-					const { isCurrent, isDowngrade, isPaid, isDisabled } =
-						getPlanActionState(plan);
-
-					return (
-						<Card
-							key={plan.id}
-							className={`relative flex flex-col ${plan.popular ? "border-primary shadow-md" : ""} ${isCurrent ? "bg-muted/30" : ""}`}
-						>
-							{plan.popular && (
-								<div className="absolute -top-3 left-1/2 -translate-x-1/2">
-									<Badge className="gap-1">
-										<Zap className="size-3" />
-										{t("upgrade.mostPopular", "Most popular")}
-									</Badge>
-								</div>
-							)}
-							<CardHeader className="pb-2">
-								<CardTitle className="text-base">{plan.name}</CardTitle>
-								<CardDescription>
-									<span className="text-2xl font-bold text-foreground">
-										{getPlanPrice(plan, billingCycle)}
-									</span>
-									{plan.id !== "free" && (
-										<span className="text-sm text-muted-foreground">
-											{t("upgrade.perMonth", "/month")}
-										</span>
-									)}
-								</CardDescription>
-							</CardHeader>
-							<CardContent className="flex-1 space-y-2 pb-4">
-								{plan.features.map((f) => (
-									<div key={f} className="flex items-center gap-2 text-sm">
-										<Check className="size-3.5 shrink-0 text-green-500" />
-										{f}
-									</div>
-								))}
-							</CardContent>
-							<CardFooter>
-								{isCurrent ? (
-									<Button variant="outline" className="w-full" disabled>
-										{t("upgrade.currentPlan", "Current plan")}
-									</Button>
-								) : (
-									<Button
-										className="w-full"
-										variant={plan.popular ? "default" : "outline"}
-										disabled={isDisabled}
-										onClick={() => handleUpgrade(plan)}
-									>
-										{checkoutMutation.isPending && (
-											<Loader2 className="mr-2 size-3.5 animate-spin" />
-										)}
-										{isPaid && !getPlanStripePriceId(plan, billingCycle)
-											? t("upgrade.notConfigured", "Not configured")
-											: isDowngrade
-												? t("upgrade.downgrade", "Downgrade via portal")
-												: t("upgrade.upgrade", "Upgrade")}
-									</Button>
+			{plansQuery.isPending ? (
+				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+					{[0, 1, 2, 3, 4].map((i) => (
+						<Skeleton key={i} className="h-72" />
+					))}
+				</div>
+			) : (
+				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+					{plans.map((plan) => {
+						const isCurrent = actionFor(plan.id).kind === "current";
+						const highlighted = initialSelection?.plan === plan.id;
+						const price =
+							billingCycle === "annual"
+								? plan.annualMonthlyPriceInCents
+								: plan.monthlyPriceInCents;
+						const saving = yearlySavingPercent(
+							plan.monthlyPriceInCents,
+							plan.annualMonthlyPriceInCents,
+						);
+						return (
+							<Card
+								key={plan.id}
+								className={cn(
+									"relative flex flex-col",
+									(plan.popular || highlighted) && "border-primary shadow-md",
+									isCurrent && "bg-muted/30",
 								)}
-							</CardFooter>
-						</Card>
-					);
-				})}
-			</div>
+							>
+								{(plan.popular || highlighted) && (
+									<div className="absolute -top-3 left-1/2 -translate-x-1/2">
+										<Badge className="gap-1">
+											<Zap className="size-3" />
+											{highlighted
+												? t("upgrade.yourPick", "Your pick")
+												: t("upgrade.mostPopular", "Most popular")}
+										</Badge>
+									</div>
+								)}
+								<CardHeader className="pb-2">
+									<CardTitle className="text-base">{plan.name}</CardTitle>
+									<CardDescription>
+										<span className="text-2xl font-bold text-foreground tabular-nums">
+											{usd(price)}
+										</span>
+										{plan.id !== "free" && (
+											<span className="text-sm text-muted-foreground">
+												{t("upgrade.perMonth", "/month")}
+											</span>
+										)}
+										{billingCycle === "annual" && saving > 0 && (
+											<span className="mt-1 block text-xs text-emerald-600 dark:text-emerald-400">
+												{t("upgrade.billedAnnually", {
+													defaultValue: "Billed annually · save {{percent}}%",
+													percent: saving,
+												})}
+											</span>
+										)}
+									</CardDescription>
+								</CardHeader>
+								<CardContent className="flex-1 space-y-2 pb-4">
+									<p className="text-xs text-muted-foreground">
+										{plan.description}
+									</p>
+									{plan.features.map((f) => (
+										<div key={f} className="flex items-center gap-2 text-sm">
+											<Check
+												className="size-3.5 shrink-0 text-emerald-500"
+												aria-hidden="true"
+											/>
+											{f}
+										</div>
+									))}
+								</CardContent>
+								<CardFooter>{renderAction(plan.id, plan.popular)}</CardFooter>
+							</Card>
+						);
+					})}
+				</div>
+			)}
 
-			<PricingComparisonTable
-				billingCycle={billingCycle}
-				setBillingCycle={setBillingCycle}
-				getPlanActionState={getPlanActionState}
-				handleUpgrade={handleUpgrade}
-				isPending={checkoutMutation.isPending}
-			/>
+			{plans.length > 0 && (
+				<Card>
+					<CardContent className="overflow-x-auto p-0">
+						<Table className="min-w-[900px]">
+							<TableHeader>
+								<TableRow>
+									<TableHead className="w-48 px-5">
+										{t("upgrade.compare", "Compare plans")}
+									</TableHead>
+									{plans.map((plan) => (
+										<TableHead key={plan.id} className="px-5">
+											{plan.name}
+										</TableHead>
+									))}
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								<ComparisonRow
+									label={t("upgrade.credits", "Credits per month")}
+									values={plans.map((p) => formatNumber(p.creditsPerMonth))}
+								/>
+								<ComparisonRow
+									label={t("upgrade.websites", "Websites")}
+									values={plans.map((p) => p.limits.websites)}
+								/>
+								<ComparisonRow
+									label={t("upgrade.autoUpdates", "Auto-updates")}
+									values={plans.map((p) => p.limits.updateFrequency)}
+								/>
+								<ComparisonRow
+									label={t("upgrade.support", "Support")}
+									values={plans.map((p) => p.limits.support)}
+								/>
+								<ComparisonRow
+									label={t("upgrade.apiAccess", "API access")}
+									values={plans.map((p) => p.limits.apiAccess)}
+								/>
+								<ComparisonRow
+									label={t("upgrade.teamManagement", "Team management")}
+									values={plans.map((p) => p.limits.teamManagement)}
+								/>
+								<TableRow className="hover:bg-transparent">
+									<TableCell className="px-5" />
+									{plans.map((plan) => (
+										<TableCell key={plan.id} className="px-5 py-4">
+											{renderAction(plan.id, plan.popular, "sm")}
+										</TableCell>
+									))}
+								</TableRow>
+							</TableBody>
+						</Table>
+					</CardContent>
+				</Card>
+			)}
 
 			<p className="text-center text-xs text-muted-foreground">
 				{t(
@@ -343,6 +359,11 @@ function UpgradePage() {
 					"Cancel anytime. No credit card required for Free.",
 				)}
 			</p>
+
+			<ChangePlanDialog
+				target={changeTarget}
+				onOpenChange={(open) => !open && setChangeTarget(null)}
+			/>
 		</div>
 	);
 }
@@ -351,19 +372,19 @@ function BillingCycleToggle({
 	id,
 	billingCycle,
 	setBillingCycle,
+	savingPercent,
 }: {
 	id: string;
 	billingCycle: BillingCycle;
 	setBillingCycle: (billingCycle: BillingCycle) => void;
+	savingPercent: number;
 }) {
 	const { t } = useTranslation();
-	const annual = billingCycle === "annual";
-
 	return (
 		<div className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 shadow-xs">
 			<Switch
 				id={id}
-				checked={annual}
+				checked={billingCycle === "annual"}
 				onCheckedChange={(checked) =>
 					setBillingCycle(checked ? "annual" : "monthly")
 				}
@@ -371,220 +392,48 @@ function BillingCycleToggle({
 			<Label htmlFor={id} className="text-sm font-medium">
 				{t("upgrade.annualBilling", "Annual billing")}
 			</Label>
-			<Badge variant="secondary" className="ml-1">
-				{t("upgrade.save", "Save")}
-			</Badge>
-		</div>
-	);
-}
-
-function PricingComparisonTable({
-	billingCycle,
-	setBillingCycle,
-	getPlanActionState,
-	handleUpgrade,
-	isPending,
-}: {
-	billingCycle: BillingCycle;
-	setBillingCycle: (billingCycle: BillingCycle) => void;
-	getPlanActionState: (plan: Plan) => {
-		isCurrent: boolean;
-		isDowngrade: boolean;
-		isPaid: boolean;
-		isDisabled: boolean;
-	};
-	handleUpgrade: (plan: Plan) => void;
-	isPending: boolean;
-}) {
-	const { t } = useTranslation();
-
-	return (
-		<Card>
-			<CardContent className="p-0">
-				<Table className="mt-3 min-w-[1200px] table-fixed border-separate border-spacing-0 rounded-xl text-foreground">
-					<TableBody>
-						<TableRow className="*:border-border hover:bg-transparent">
-							<TableCell className="border-b-0 p-5 pt-7 align-bottom">
-								<BillingCycleToggle
-									id="table-annual-billing"
-									billingCycle={billingCycle}
-									setBillingCycle={setBillingCycle}
-								/>
-							</TableCell>
-							{PLANS.map((plan) => (
-								<PlanHeaderCell
-									key={plan.id}
-									plan={plan}
-									billingCycle={billingCycle}
-									getPlanActionState={getPlanActionState}
-									handleUpgrade={handleUpgrade}
-									isPending={isPending}
-								/>
-							))}
-						</TableRow>
-						<ComparisonRow
-							label={t("upgrade.credits", "Credits per month")}
-							values={PLANS.map((plan) => formatNumber(plan.credits))}
-							getPlanActionState={getPlanActionState}
-						/>
-						<ComparisonRow
-							label={t("upgrade.websites", "Websites")}
-							values={PLANS.map((plan) => plan.websites)}
-							getPlanActionState={getPlanActionState}
-						/>
-						<ComparisonRow
-							label={t("upgrade.autoUpdates", "Auto-updates")}
-							values={PLANS.map((plan) => plan.updateFrequency)}
-							getPlanActionState={getPlanActionState}
-						/>
-						<ComparisonRow
-							label={t("upgrade.support", "Support")}
-							values={PLANS.map((plan) => plan.support)}
-							getPlanActionState={getPlanActionState}
-						/>
-						<ComparisonRow
-							label={t("upgrade.apiAccess", "API access")}
-							values={PLANS.map((plan) => plan.apiAccess)}
-							getPlanActionState={getPlanActionState}
-						/>
-						<ComparisonRow
-							label={t("upgrade.teamManagement", "Team management")}
-							values={PLANS.map((plan) => plan.teamManagement)}
-							getPlanActionState={getPlanActionState}
-						/>
-					</TableBody>
-				</Table>
-			</CardContent>
-		</Card>
-	);
-}
-
-function PlanHeaderCell({
-	plan,
-	billingCycle,
-	getPlanActionState,
-	handleUpgrade,
-	isPending,
-}: {
-	plan: Plan;
-	billingCycle: BillingCycle;
-	getPlanActionState: (plan: Plan) => {
-		isCurrent: boolean;
-		isDowngrade: boolean;
-		isPaid: boolean;
-		isDisabled: boolean;
-	};
-	handleUpgrade: (plan: Plan) => void;
-	isPending: boolean;
-}) {
-	const { t } = useTranslation();
-	const { isCurrent, isDowngrade, isPaid, isDisabled } =
-		getPlanActionState(plan);
-
-	return (
-		<TableCell
-			className={cn(
-				"relative border-t border-b-0 border-l p-5 pt-7 align-middle",
-				isCurrent && "bg-muted/40",
-				plan.id === PLANS[0]?.id && "rounded-tl-xl",
-				plan.id === PLANS[PLANS.length - 1]?.id && "rounded-tr-xl border-r",
-			)}
-		>
-			{isCurrent && (
-				<Badge className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2">
-					{t("upgrade.currentPlan", "Current plan")}
+			{savingPercent > 0 && (
+				<Badge variant="secondary" className="ml-1">
+					{t("upgrade.saveUpTo", {
+						defaultValue: "Save up to {{percent}}%",
+						percent: savingPercent,
+					})}
 				</Badge>
 			)}
-			<div className="space-y-4">
-				<div>
-					<div className="flex items-center gap-2">
-						<h3 className="text-mono text-lg font-medium">{plan.name}</h3>
-						{plan.popular && !isCurrent && (
-							<Badge variant="secondary">
-								{t("upgrade.mostPopular", "Most popular")}
-							</Badge>
-						)}
-					</div>
-					<p className="mt-1 min-h-10 text-sm text-muted-foreground">
-						{plan.description}
-					</p>
-				</div>
-				<div>
-					<span className="text-mono text-2xl leading-none font-semibold">
-						{getPlanPrice(plan, billingCycle)}
-					</span>
-					{plan.id !== "free" && (
-						<span className="ml-1.5 text-xs text-muted-foreground">
-							{t("upgrade.perMonthLabel", "per month")}
-						</span>
-					)}
-				</div>
-				{isCurrent ? (
-					<Button variant="outline" size="sm" className="w-full" disabled>
-						{t("upgrade.currentPlan", "Current plan")}
-					</Button>
-				) : (
-					<Button
-						size="sm"
-						className="w-full"
-						variant={plan.popular ? "default" : "outline"}
-						disabled={isDisabled}
-						onClick={() => handleUpgrade(plan)}
-					>
-						{isPending && <Loader2 className="mr-2 size-3.5 animate-spin" />}
-						{isPaid && !getPlanStripePriceId(plan, billingCycle)
-							? t("upgrade.notConfigured", "Not configured")
-							: isDowngrade
-								? t("upgrade.downgrade", "Downgrade via portal")
-								: t("upgrade.upgrade", "Upgrade")}
-					</Button>
-				)}
-			</div>
-		</TableCell>
+		</div>
 	);
 }
 
 function ComparisonRow({
 	label,
 	values,
-	getPlanActionState,
 }: {
 	label: string;
 	values: Array<string | boolean>;
-	getPlanActionState: (plan: Plan) => {
-		isCurrent: boolean;
-		isDowngrade: boolean;
-		isPaid: boolean;
-		isDisabled: boolean;
-	};
 }) {
+	const { t } = useTranslation();
 	return (
 		<TableRow className="hover:bg-transparent">
-			<TableCell className="text-mono border-b border-l px-5 py-3.5 text-sm font-medium">
-				{label}
-			</TableCell>
+			<TableCell className="px-5 py-3 text-sm font-medium">{label}</TableCell>
 			{values.map((value, index) => (
-				<TableCell
-					key={`${label}-${PLANS[index]?.id ?? index}`}
-					className={cn(
-						"border-b border-l px-5 py-3.5 text-sm text-foreground",
-						PLANS[index] && getPlanActionState(PLANS[index]).isCurrent
-							? "bg-muted/40"
-							: "",
-						index === values.length - 1 && "border-r",
-					)}
-				>
+				<TableCell key={`${label}-${index}`} className="px-5 py-3 text-sm">
 					{typeof value === "boolean" ? (
 						value ? (
-							<span className="flex justify-center">
-								<Check aria-hidden="true" className="size-4 text-green-500" />
-								<span className="sr-only">Included</span>
-							</span>
+							<>
+								<Check aria-hidden="true" className="size-4 text-emerald-500" />
+								<span className="sr-only">
+									{t("upgrade.included", "Included")}
+								</span>
+							</>
 						) : (
-							<span className="text-muted-foreground">
-								<span aria-hidden="true">-</span>
-								<span className="sr-only">Not included</span>
-							</span>
+							<>
+								<span aria-hidden="true" className="text-muted-foreground">
+									–
+								</span>
+								<span className="sr-only">
+									{t("upgrade.notIncluded", "Not included")}
+								</span>
+							</>
 						)
 					) : (
 						value
