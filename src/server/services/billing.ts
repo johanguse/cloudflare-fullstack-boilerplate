@@ -69,11 +69,10 @@ export function mapStripeSubscriptionStatus(
 	}
 }
 
-export function isLiveSubscriptionStatus(
-	status?: Subscription["status"] | string | null,
-): boolean {
-	return status === "active" || status === "trialing";
-}
+export {
+	isEntitledSubscriptionStatus,
+	isLiveSubscriptionStatus,
+} from "../../shared/subscription-status";
 
 function createStripeClient(secretKey: string): Stripe {
 	return new Stripe(secretKey, {

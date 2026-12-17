@@ -8,6 +8,7 @@ import { protectedProcedure, router } from "../../lib/trpc";
 import {
 	getAllowedPriceIds,
 	getBillingService,
+	isEntitledSubscriptionStatus,
 	isLiveSubscriptionStatus,
 } from "../../services/billing";
 import { applyCompletedCheckoutSession } from "../../services/billing-fulfillment";
@@ -66,6 +67,7 @@ export const billingRouter = router({
 		return {
 			plan: sub?.plan ?? "free",
 			status: sub?.status ?? "inactive",
+			entitled: isEntitledSubscriptionStatus(sub?.status),
 			creditBalance: balance,
 			currentPeriodEnd: sub?.currentPeriodEnd ?? null,
 			cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
@@ -126,6 +128,7 @@ export const billingRouter = router({
 
 			// Block creating a second concurrent Stripe subscription — otherwise the
 			// first subscription keeps billing orphaned after we overwrite the ID.
+			// "Live" includes past_due/paused: those subscriptions still bill.
 			if (sub?.stripeSubscriptionId && isLiveSubscriptionStatus(sub.status)) {
 				throw new TRPCError({
 					code: "CONFLICT",
