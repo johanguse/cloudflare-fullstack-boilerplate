@@ -1,7 +1,9 @@
+import * as Sentry from "@sentry/cloudflare";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import type { DBInstance } from "../db";
 import * as billingSchema from "../db/schema/billing";
+import { getSubscriptionPeriod } from "../lib/stripe-webhook-utils";
 import type { AppEnv } from "../lib/types";
 import {
 	type BillingService,
@@ -45,9 +47,18 @@ export async function applyCompletedCheckoutSession(params: {
 		const firstItem = stripeSubscription.items.data[0];
 		const priceId = firstItem?.price?.id;
 		const plan = resolvePlanByPriceId(env, priceId);
-		const planId = plan?.id ?? "starter";
-		const periodStart = firstItem?.current_period_start ?? 0;
-		const periodEnd = firstItem?.current_period_end ?? 0;
+		if (!plan) {
+			// Never guess a plan for a price we don't recognise: that silently
+			// granted "starter" access + credits for any misconfigured price.
+			const message = `[billing] Unmapped Stripe price ${priceId ?? "(none)"} on subscription ${stripeSubscription.id}; no plan or credits granted`;
+			console.error(message);
+			Sentry.captureException(new Error(message));
+		}
+		const period = getSubscriptionPeriod(stripeSubscription);
+		const periodFields = {
+			...(period.start ? { currentPeriodStart: period.start } : {}),
+			...(period.end ? { currentPeriodEnd: period.end } : {}),
+		};
 		const customerId =
 			typeof session.customer === "string"
 				? session.customer
@@ -63,10 +74,9 @@ export async function applyCompletedCheckoutSession(params: {
 				stripeCustomerId: customerId,
 				stripeSubscriptionId: stripeSubscription.id,
 				stripePriceId: priceId ?? null,
-				plan: planId,
+				plan: plan?.id ?? "free",
 				status,
-				currentPeriodStart: new Date(periodStart * 1000),
-				currentPeriodEnd: new Date(periodEnd * 1000),
+				...periodFields,
 				cancelAtPeriodEnd: stripeSubscription.cancel_at_period_end ?? false,
 				lastStripeEventCreated: createdAt,
 			})
@@ -76,26 +86,27 @@ export async function applyCompletedCheckoutSession(params: {
 					stripeCustomerId: customerId,
 					stripeSubscriptionId: stripeSubscription.id,
 					stripePriceId: priceId ?? null,
-					plan: planId,
+					...(plan ? { plan: plan.id } : {}),
 					status,
-					currentPeriodStart: new Date(periodStart * 1000),
-					currentPeriodEnd: new Date(periodEnd * 1000),
+					...periodFields,
 					cancelAtPeriodEnd: stripeSubscription.cancel_at_period_end ?? false,
 					lastStripeEventCreated: createdAt,
 					updatedAt: new Date(),
 				},
 			});
 
-		const creditsToGrant = plan?.creditsPerMonth ?? 200;
-		await addCredits(
-			db,
-			userId,
-			creditsToGrant,
-			"subscription_grant",
-			`${plan?.name ?? "Starter"} plan monthly credits`,
-			undefined,
-			`sub_checkout:${session.id}`,
-		);
+		const creditsToGrant = plan?.creditsPerMonth ?? 0;
+		if (plan) {
+			await addCredits(
+				db,
+				userId,
+				creditsToGrant,
+				"subscription_grant",
+				`${plan.name} plan monthly credits`,
+				undefined,
+				`sub_checkout:${session.id}`,
+			);
+		}
 
 		const paymentIdentity = (
 			session.customer_details?.email ??
@@ -126,7 +137,7 @@ export async function applyCompletedCheckoutSession(params: {
 
 		return {
 			mode: "subscription",
-			plan: planId,
+			plan: plan?.id,
 			creditsGranted: creditsToGrant,
 		};
 	}

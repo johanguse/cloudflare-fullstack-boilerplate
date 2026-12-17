@@ -422,6 +422,40 @@ describe("Stripe subscription, credit pack, refund, and invoice webhook handlers
 		);
 	});
 
+	it("does not guess a plan or grant credits for an unmapped price", async () => {
+		const { app, inserted } = createRouteFixture();
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () =>
+				Response.json({
+					id: "sub_local",
+					object: "subscription",
+					status: "active",
+					items: {
+						data: [
+							{
+								price: { id: "price_unknown" },
+								current_period_start: 1_800_000_000,
+								current_period_end: 1_802_592_000,
+							},
+						],
+					},
+				}),
+			),
+		);
+		await deliver(app, "checkout.session.completed", {
+			id: "cs_unknown",
+			metadata: { userId: "user_local" },
+			mode: "subscription",
+			subscription: "sub_local",
+			customer: "cus_local",
+		});
+		expect(
+			inserted.find((write) => write.table === subscriptions)?.values,
+		).toMatchObject({ plan: "free", stripePriceId: "price_unknown" });
+		expect(addCredits).not.toHaveBeenCalled();
+	});
+
 	it("grants purchased credits for one-time payment checkouts", async () => {
 		const { app } = createRouteFixture();
 		await deliver(app, "checkout.session.completed", {

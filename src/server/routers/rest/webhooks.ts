@@ -11,6 +11,10 @@ import * as nfseSchema from "../../db/schema/nfse";
 import { getEmailT } from "../../emails/i18n";
 import type { RefundEmailKind } from "../../emails/refund-confirmation";
 import { createAppConfig } from "../../lib/config";
+import {
+	getInvoicePaidAt,
+	getSubscriptionPeriod,
+} from "../../lib/stripe-webhook-utils";
 import type {
 	AppBindings,
 	AppEnv,
@@ -273,8 +277,7 @@ export async function processStripeWebhookEvent(params: {
 				const priceId = firstItem?.price?.id;
 				const matchedPlan = resolvePlanByPriceId(env, priceId);
 				const mappedStatus = mapStripeSubscriptionStatus(subscription.status);
-				const periodStart = firstItem?.current_period_start;
-				const periodEnd = firstItem?.current_period_end;
+				const period = getSubscriptionPeriod(subscription);
 
 				await db
 					.update(billingSchema.subscriptions)
@@ -283,12 +286,8 @@ export async function processStripeWebhookEvent(params: {
 						...(matchedPlan ? { plan: matchedPlan.id } : {}),
 						...(priceId ? { stripePriceId: priceId } : {}),
 						cancelAtPeriodEnd: subscription.cancel_at_period_end ?? false,
-						...(periodStart
-							? { currentPeriodStart: new Date(periodStart * 1000) }
-							: {}),
-						...(periodEnd
-							? { currentPeriodEnd: new Date(periodEnd * 1000) }
-							: {}),
+						...(period.start ? { currentPeriodStart: period.start } : {}),
+						...(period.end ? { currentPeriodEnd: period.end } : {}),
 						lastStripeEventCreated: eventCreated,
 						updatedAt: new Date(),
 					})
@@ -490,7 +489,7 @@ export async function processStripeWebhookEvent(params: {
 							foreignCurrencyAmount,
 							customerCountryIso2,
 							lines,
-							paidAt: new Date(),
+							paidAt: getInvoicePaidAt(stripeInvoice),
 						});
 
 						const nfseRecordId = nanoid();
