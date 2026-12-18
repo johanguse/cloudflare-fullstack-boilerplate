@@ -103,3 +103,40 @@ describe("email service", () => {
 		expect(result).toEqual({ ok: false, skipped: true });
 	});
 });
+
+describe("email service error codes", () => {
+	const fail = (code: string) => {
+		const err = Object.assign(new Error(`failed: ${code}`), { code });
+		return makeEnv({
+			FROM_EMAIL: "no-reply@notification.cfstack.fans",
+			EMAIL: { send: vi.fn().mockRejectedValue(err) } as unknown as SendEmail,
+		});
+	};
+	const params = { to: "jane@example.com", subject: "Hi", html: "<p>Hi</p>" };
+
+	it("marks transient binding errors as retryable", async () => {
+		const env = fail("E_RATE_LIMIT_EXCEEDED");
+		const result = await sendEmail(env, createAppConfig(env), params);
+		expect(result).toMatchObject({
+			ok: false,
+			code: "E_RATE_LIMIT_EXCEEDED",
+			retryable: true,
+		});
+	});
+
+	it("marks permanent binding errors as not retryable", async () => {
+		const env = fail("E_RECIPIENT_SUPPRESSED");
+		const result = await sendEmail(env, createAppConfig(env), params);
+		expect(result).toMatchObject({
+			ok: false,
+			code: "E_RECIPIENT_SUPPRESSED",
+			retryable: false,
+		});
+	});
+
+	it("skips without the binding instead of throwing", async () => {
+		const env = makeEnv();
+		const result = await sendEmail(env, createAppConfig(env), params);
+		expect(result).toEqual({ ok: false, skipped: true });
+	});
+});

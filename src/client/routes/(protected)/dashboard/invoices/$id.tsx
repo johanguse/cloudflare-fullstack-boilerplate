@@ -299,9 +299,7 @@ function InvoiceDetailPage() {
 
 	const resendMutation = trpc.invoices.resendEmail.useMutation({
 		onSuccess: () =>
-			toast.success(
-				t("invoiceDetail.emailQueued", "Email queued for delivery"),
-			),
+			toast.success(t("invoiceDetail.emailSent", "Invoice email sent")),
 		onError: (e) => toast.error(e.message),
 	});
 

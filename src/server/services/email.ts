@@ -37,7 +37,24 @@ export interface SendEmailResult {
 	messageId?: string;
 	skipped?: boolean;
 	error?: string;
+	/** Cloudflare Email Service error code, e.g. `E_RATE_LIMIT_EXCEEDED`. */
+	code?: string;
+	/** Transient failure: the same send may succeed later. */
+	retryable?: boolean;
 }
+
+/**
+ * Binding errors that can succeed on retry (per the Email Service docs); all
+ * other codes (validation, sender/recipient not allowed, suppressed, ...)
+ * are permanent.
+ */
+const RETRYABLE_EMAIL_ERRORS = new Set([
+	"E_EMAIL_SENDING_NOT_READY",
+	"E_DELIVERY_FAILED",
+	"E_RATE_LIMIT_EXCEEDED",
+	"E_DAILY_LIMIT_EXCEEDED",
+	"E_INTERNAL_SERVER_ERROR",
+]);
 
 function formatAddress(recipient: EmailRecipient): string | EmailAddress {
 	if (typeof recipient === "string") return recipient;
@@ -95,8 +112,13 @@ export async function sendEmail(
 		return { ok: true, messageId: response?.messageId };
 	} catch (e) {
 		const message = e instanceof Error ? e.message : String(e);
-		console.error(`[email] send failed: ${message}`);
-		return { ok: false, error: message };
+		const code = (e as { code?: unknown } | null)?.code;
+		const errorCode = typeof code === "string" ? code : undefined;
+		const retryable = errorCode ? RETRYABLE_EMAIL_ERRORS.has(errorCode) : false;
+		console.error(
+			`[email] send failed${errorCode ? ` (${errorCode})` : ""} to=${toLabel} subject=${subject}: ${message}`,
+		);
+		return { ok: false, error: message, code: errorCode, retryable };
 	}
 }
 

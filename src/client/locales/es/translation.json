@@ -518,7 +518,8 @@
 		"emailQueued": "Correo en cola para entrega",
 		"invoiceIssued": "Factura emitida",
 		"invoiceCancelled": "Factura cancelada",
-		"invoiceNumber": "Factura #{{number}}"
+		"invoiceNumber": "Factura #{{number}}",
+		"emailSent": "Correo de la factura enviado"
 	},
 	"apiKeys": {
 		"title": "Claves de API",

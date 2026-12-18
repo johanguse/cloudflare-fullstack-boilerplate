@@ -3,8 +3,16 @@ import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
 import { detectTaxId, onlyDigits } from "../../../shared/brazil";
 import * as invoiceSchema from "../../db/schema/invoices";
+import { createAuthRateLimiter } from "../../lib/auth-security";
 import { createAppConfig } from "../../lib/config";
 import { protectedProcedure, router } from "../../lib/trpc";
+
+/** Resend budget: a few per invoice per hour, a daily cap per user. */
+export const INVOICE_EMAIL_LIMITS = {
+	perInvoice: { window: 60 * 60, max: 3 },
+	perUser: { window: 24 * 60 * 60, max: 30 },
+} as const;
+
 import { sendInvoiceNotificationEmail } from "../../services/email";
 import {
 	createManualInvoice,
@@ -126,7 +134,9 @@ export const invoicesRouter = router({
 		}),
 
 	// -------------------------------------------------------------------------
-	// CF-105: resendEmail — placeholder (wired up fully in Phase 6 email system)
+	// resendEmail — sends to a customer address the user typed, so it is
+	// throttled per invoice and per user to keep it from becoming a spam relay
+	// that burns the sender domain's reputation.
 	// -------------------------------------------------------------------------
 	resendEmail: protectedProcedure
 		.input(z.object({ id: z.string() }))
@@ -142,9 +152,18 @@ export const invoicesRouter = router({
 				)
 				.get();
 
-			if (!invoice) throw new Error("Invoice not found");
-			if (!invoice.customerEmail)
-				throw new Error("Invoice has no customer email");
+			if (!invoice) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Invoice not found",
+				});
+			}
+			if (!invoice.customerEmail) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "Invoice has no customer email",
+				});
+			}
 
 			const prefs = await getNotificationPrefs(ctx.db, ctx.session.userId);
 			if (!prefs.notifyInvoice) {
@@ -154,9 +173,29 @@ export const invoicesRouter = router({
 				});
 			}
 
+			const limiter = createAuthRateLimiter(
+				ctx.env.DB,
+				ctx.env.BETTER_AUTH_SECRET,
+			);
+			for (const [key, rule] of [
+				[`invoice-email:${invoice.id}`, INVOICE_EMAIL_LIMITS.perInvoice],
+				[
+					`invoice-email-user:${ctx.session.userId}`,
+					INVOICE_EMAIL_LIMITS.perUser,
+				],
+			] as const) {
+				const result = await limiter.consume(key, rule);
+				if (!result.allowed) {
+					throw new TRPCError({
+						code: "TOO_MANY_REQUESTS",
+						message: `Too many invoice emails. Try again in ${Math.ceil((result.retryAfter ?? 60) / 60)} min.`,
+					});
+				}
+			}
+
 			const config = createAppConfig(ctx.env);
 			const locale = await getUserLocale(ctx.db, ctx.session.userId);
-			await sendInvoiceNotificationEmail(
+			const sent = await sendInvoiceNotificationEmail(
 				ctx.env,
 				config,
 				{ email: invoice.customerEmail, name: invoice.customerName },
@@ -169,7 +208,21 @@ export const invoicesRouter = router({
 				},
 			);
 
-			return { queued: true };
+			if (!sent.ok && !sent.skipped) {
+				throw new TRPCError({
+					code: sent.retryable ? "SERVICE_UNAVAILABLE" : "BAD_REQUEST",
+					message: sent.retryable
+						? "Email service is busy. Please try again shortly."
+						: "The email could not be sent to this address.",
+				});
+			}
+			if (!sent.ok) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "Email sending is not configured.",
+				});
+			}
+			return { sent: true, messageId: sent.messageId ?? null };
 		}),
 
 	// -------------------------------------------------------------------------

@@ -515,7 +515,8 @@
 		"emailQueued": "Email queued for delivery",
 		"invoiceIssued": "Invoice issued",
 		"invoiceCancelled": "Invoice cancelled",
-		"invoiceNumber": "Invoice #{{number}}"
+		"invoiceNumber": "Invoice #{{number}}",
+		"emailSent": "Invoice email sent"
 	},
 	"apiKeys": {
 		"title": "API Keys",

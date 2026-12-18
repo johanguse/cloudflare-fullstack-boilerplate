@@ -518,7 +518,8 @@
 		"emailQueued": "E-mail na fila para entrega",
 		"invoiceIssued": "Fatura emitida",
 		"invoiceCancelled": "Fatura cancelada",
-		"invoiceNumber": "Fatura #{{number}}"
+		"invoiceNumber": "Fatura #{{number}}",
+		"emailSent": "E-mail da fatura enviado"
 	},
 	"apiKeys": {
 		"title": "Chaves de API",
